@@ -1,6 +1,6 @@
 // Service worker — caches the app shell only (HTML/CSS/JS/data).
-// PDFs and videos are NOT cached; they always load from the network.
-const CACHE = "sgu-books-shell-v7";
+// PDFs are NOT cached; they always load from the network.
+const CACHE = "sgu-books-shell-v83";
 const SHELL = [
   "./",
   "./index.html",
@@ -30,8 +30,8 @@ self.addEventListener("fetch", event => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // Never cache PDFs / videos / downloads.
-  if (/\.(pdf|mp4|webm|zip)$/i.test(url.pathname)) return;
+  // Never cache PDFs / downloads.
+  if (/\.(pdf|zip)$/i.test(url.pathname)) return;
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then(cached => {
       const network = fetch(req).then(res => {
