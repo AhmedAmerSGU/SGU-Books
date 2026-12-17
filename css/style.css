@@ -2391,3 +2391,31 @@ body.book-open .title-page-frame,body.book-open .title-page .b-icon{
   100%{transform:translate3d(0,0,0) rotateY(-180deg)}}
 @media (prefers-reduced-motion:reduce){
   .closed-book.book-descending,.book-stage.stage-exiting{animation:none!important}}
+
+/* ===== v9.5 COVER ACTUALLY OPENS + FLIP-BACK CLOSES =====
+   Bug: .cover-ready{animation:none} (later, equal specificity) was
+   killing .cover-opening, so the tapped cover sat in the middle
+   blocking the content. Force the swing, fade past edge-on, and
+   hide the back face so it disappears revealing the spread. */
+.closed-book.cover-opening{
+  animation:coverOpen95 1s cubic-bezier(.3,.65,.35,1) both!important;
+  pointer-events:none!important;backface-visibility:hidden}
+[dir="ltr"] .closed-book.cover-opening{animation-name:coverOpen95Ltr!important}
+@keyframes coverOpen95{
+  0%{transform:translate3d(-50%,-50%,0) rotateY(0);opacity:1}
+  52%{opacity:1}
+  68%{opacity:0}
+  100%{transform:translate3d(-50%,-50%,0) rotateY(172deg);opacity:0}}
+@keyframes coverOpen95Ltr{
+  0%{transform:translate3d(-50%,-50%,0) rotateY(0);opacity:1}
+  52%{opacity:1}
+  68%{opacity:0}
+  100%{transform:translate3d(-50%,-50%,0) rotateY(-172deg);opacity:0}}
+
+/* content rises from below as the cover disappears */
+.open-book.opening{animation:bookContentRise95 .95s cubic-bezier(.26,.72,.3,1) both!important}
+@keyframes bookContentRise95{
+  0%{opacity:.25;transform:translate3d(0,20dvh,0) scale(.93) rotateX(7deg)}
+  60%{opacity:1;transform:translate3d(0,-8px,0) scale(1.008) rotateX(-1deg)}
+  100%{opacity:1;transform:translate3d(0,0,0) scale(1) rotateX(0)}}
+@media (prefers-reduced-motion:reduce){.open-book.opening{animation:none!important}}
