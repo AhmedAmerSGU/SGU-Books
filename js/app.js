@@ -21,6 +21,7 @@
   let weak = store.get("weak", {});       // sid -> [{q,options,answer,why,ch}]
   let bookState = null;                   // {sid, view:'contents'|'chapter'|'midterm', cid}
   let flipBusy = false;                   // guard against double-flip / opening
+  let closingBook = false;                // close sequence running (cover -> descend -> home)
   let restoring = false, curRoute = "";
   // Clean, readable links only — never percent-encoded JSON in the address bar.
   // Home: /SGU-Books/ · Book: #/cs304 · Lecture: #/cs304/ch1/summary · Page: #/gpa
@@ -577,14 +578,18 @@
     const cover = makeCoverEl(s);
     if (animateIn && !reduced) cover.classList.add("cover-returning");
     else cover.classList.add("cover-ready");
-    stage.appendChild(cover);
+    // v9.4: mark closed BEFORE the cover paints so the open spread
+    // behind it is hidden completely (no open book behind the cover).
+    stage.classList.remove("book-opened");
     stage.classList.add("cover-closed");
+    stage.appendChild(cover);
     let opened = false;
     const rtl = lang === "ar";
     function doOpen(fromAngle) {
       if (opened) return; opened = true;
       playSound("flip");
       stage.classList.remove("cover-closed");
+      stage.classList.add("book-opened");
       if (fromAngle != null) {
         cover.classList.remove("cover-dragging");
         cover.style.transition = "transform .8s cubic-bezier(.3,.65,.35,1), opacity .8s";
@@ -643,15 +648,53 @@
     if (c) c.remove();
   }
 
+  // v9.4 close sequence (Ahmed): the cover closes over the spread
+  // (spread hidden completely behind it), then the closed book
+  // descends down and exits, and only then home appears so he can
+  // pick another book. Already on the cover -> just descend.
   function closeBook() {
+    if (closingBook) return;
     stopTTS();
     const stage = document.getElementById("bookStage");
     if (!stage) { renderHome(); return; }
-    clearFlipTimers(); flipBusy = false;
-    stage.classList.add("closing");
-    setTimeout(() => { stage.remove(); document.body.style.overflow = ""; document.body.classList.remove("book-open"); }, reduced ? 0 : 330);
-    bookState = null;
-    renderHome();
+    const s = bookState ? subjById(bookState.sid) : null;
+    const finish = () => {
+      closingBook = false; flipBusy = false;
+      stage.remove();
+      document.body.style.overflow = "";
+      document.body.classList.remove("book-open");
+      bookState = null;
+      renderHome();
+    };
+    if (reduced) { clearFlipTimers(); finish(); return; }
+    closingBook = true;
+    clearFlipTimers(); flipBusy = true;
+    stage.classList.add("closing-book");
+    playSound("flip");
+    let cover = stage.querySelector(".cover-in-seq") || stage.querySelector(".closed-book");
+    const descend = () => {
+      if (cover) {
+        cover.classList.remove("cover-returning", "cover-ready", "cover-dragging");
+        cover.style.transition = "none";
+        cover.classList.add("book-descending");
+      }
+      stage.classList.add("stage-exiting");
+      setTimeout(finish, 900);
+    };
+    if (cover) {
+      stage.classList.remove("book-opened");
+      stage.classList.add("cover-closed");
+      setTimeout(descend, 120);
+    } else if (s) {
+      cover = makeCoverEl(s, lang === "ar" ? "الكتاب بيتقفل…" : "Closing the book…");
+      cover.classList.add("cover-returning", "cover-closing");
+      stage.classList.remove("book-opened");
+      stage.classList.add("cover-closed");
+      stage.appendChild(cover);
+      setTimeout(descend, 950);
+    } else {
+      setTimeout(finish, 350);
+    }
   }
 
   // Navigate between spreads. mode: 'flip' | 'riffle' | 'instant' (auto by distance).
@@ -682,8 +725,8 @@
         leaf.setAttribute("aria-hidden", "true");
         book.appendChild(leaf); leaves.push(leaf);
       }
-      later(() => { setView(s, target); updateSpreadContent(s); }, 300);
-      later(() => { leaves.forEach(l => l.remove()); flipBusy = false; }, 300 + n * 55 + 260);
+      later(() => { setView(s, target); updateSpreadContent(s); }, 260);
+      later(() => { leaves.forEach(l => l.remove()); flipBusy = false; }, 260 + n * 55 + 300);
     } else {
       const leaf = document.createElement("div");
       leaf.className = "flip-leaf " + dirClass(dir);
@@ -692,8 +735,8 @@
       leaf.innerHTML = '<div class="flip-face flip-front"><div class="flip-clone"></div></div><div class="flip-face flip-back"></div>';
       if (leaving) leaf.querySelector(".flip-clone").innerHTML = lightCloneHTML(leaving);
       book.appendChild(leaf);
-      later(() => { setView(s, target); updateSpreadContent(s); }, 450);
-      later(() => { leaf.remove(); flipBusy = false; }, 920);
+      later(() => { setView(s, target); updateSpreadContent(s); }, 520);
+      later(() => { leaf.remove(); flipBusy = false; }, 1080);
     }
   }
   function goNext(s) { const i = pageIndex(s); if (i < pageCount(s) - 1) navigate(s, targetForIndex(s, i + 1), "flip"); }
@@ -779,18 +822,20 @@
       const leaf = d.leaf;
       stage.classList.remove("dragging");
       if (!leaf) { flipBusy = false; return; }
+      const dist = complete ? 1 - d.p : d.p;
+      const dur = Math.max(420, Math.min(850, 430 + dist * 520));
       leaf.style.transition = complete
-        ? "transform .55s cubic-bezier(.3,.7,.3,1)"
-        : "transform .6s cubic-bezier(.2,1.25,.35,1)"; // spring back
+        ? `transform ${dur}ms cubic-bezier(.25,.75,.3,1)`
+        : `transform ${dur}ms cubic-bezier(.25,1.15,.35,1)`; // gentle spring back
       const finalP = complete ? 1 : 0;
       d.p = finalP; paint(d);
       if (complete) {
         const i = pageIndex(s);
         const target = targetForIndex(s, d.dir === "next" ? i + 1 : i - 1);
-        later(() => { setView(s, target); updateSpreadContent(s); }, 300);
-        later(() => { leaf.remove(); flipBusy = false; }, 580);
+        later(() => { setView(s, target); updateSpreadContent(s); }, Math.round(dur * 0.55));
+        later(() => { leaf.remove(); flipBusy = false; }, dur + 40);
       } else {
-        later(() => { leaf.remove(); flipBusy = false; }, 640);
+        later(() => { leaf.remove(); flipBusy = false; }, dur + 40);
       }
     }
 
@@ -837,7 +882,7 @@
       const w = bookW || 300;
       let p = Math.min(1, Math.abs(dx) / w);
       if (!drag.canGo) p = Math.min(0.22, p * 0.3);      // rubber-band at the ends
-      drag.p = p;
+      drag.p = drag.p + (p - drag.p) * 0.72; // smoothed follow, no jitter
       if (!paintRaf) paintRaf = requestAnimationFrame(() => { paintRaf = 0; if (drag && drag.leaf) paint(drag); });
       e.preventDefault();
     });
