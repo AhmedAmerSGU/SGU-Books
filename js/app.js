@@ -1,5 +1,5 @@
-// شرح منهج الجامعة في سبعة أيام — v6 (university site, drag-to-flip flipbook)
-// المحتوى كله في js/data.js — عدّل هناك: ملفات، فيديوهات، تلخيص، أسئلة.
+// شرح منهج الجامعة في سبعة أيام — v8.1 (TikTok/v1 look: dark paper hero, solid realistic books)
+// المحتوى كله في js/data.js — عدّل هناك: ملفات، تلخيص، أسئلة.
 (function () {
   "use strict";
   const DATA = window.SGU_DATA;
@@ -19,6 +19,17 @@
   let weak = store.get("weak", {});       // sid -> [{q,options,answer,why,ch}]
   let bookState = null;                   // {sid, view:'contents'|'chapter'|'midterm', cid}
   let flipBusy = false;                   // guard against double-flip / opening
+  let restoring = false, curRoute = "";
+  function routePush(state) {
+    const k = JSON.stringify(state);
+    if (restoring || k === curRoute) return;
+    curRoute = k;
+    try { history.pushState(state, "", "#" + encodeURIComponent(k)); } catch (e) {}
+  }
+  function routeReplace(state) {
+    curRoute = JSON.stringify(state);
+    try { history.replaceState(state, "", "#" + encodeURIComponent(curRoute)); } catch (e) {}
+  }
   let flipTimers = [];
 
   const T = {
@@ -33,21 +44,19 @@
       search: "ابحث عن مادة أو محاضرة…", progress: "تقدمك", of: "من", chapters: "محاضرة",
       continueWhere: "كمّل من حيث وقفت",
       contents: "محتويات الكتاب", contentsSearch: "ابحث جوه الكتاب…",
-      files: "ملفات المحاضرة", video: "فيديو الشرح", summary: "تلخيص المحاضرة",
+      files: "ملفات المحاضرة", summary: "تلخيص المحاضرة",
       important: "أسئلة مهمة متوقعة", exam: "امتحان تجريبي", midterm: "الميدتيرم",
-      openFile: "افتح", download: "نزّل ⬇", watch: "شاهد الفيديو",
-      videoSoon: "الفيديو جاي قريب", videoSoonSub: "شرح المحاضرة بالفيديو هيظهر هنا أول ما يجهز.",
-      summaryPdfBi: "تلخيص المحاضرة PDF — إنجليزي + عربي",
-      summaryPdfAr: "تلخيص المحاضرة PDF — عربي", summaryPdfEn: "تلخيص المحاضرة PDF — English",
+      openFile: "افتح", download: "نزّل ⬇",
+      summaryPdfBi: "تلخيص المحاضرة PDF — إنجليزي وتحته العربي",
       summaryPdfSub: "ملف كامل بكل النقط المهمة، نزّله على تليفونك أو اللاب.",
       downloadAll: "نزّل كل ملخصات المادة ⬇",
       startExam: "ابدأ الامتحان", questions: "سؤال",
-      subjExam: "امتحان المادة", subjExamSub: "٤٠ سؤال من كل المحاضرات، وكل إجابة معاها شرحها.",
-      flashcards: "بطاقات مراجعة", flip: "دوس على البطاقة عشان تقلبها",
+      subjExam: "امتحان شامل على المحاضرات كاملة", subjExamSub: "٦٠ سؤال مختلط من كل محاضرات المادة، وكل إجابة معاها شرحها.",
+      flashcards: "بطاقات أسئلة", flip: "دوس على البطاقة عشان تقلبها",
       next: "اللي بعده", prev: "اللي قبله", finish: "النتيجة", again: "امتحان تاني", close: "اقفل",
       correct: "صح! أحسنت", wrong: "مش دي الإجابة الصح",
       doneMark: "خلصتها", markDone: "علّم إنك خلصتها", doneOn: "خلصتها ✓",
-      noResults: "مفيش نتائج مطابقة", midtermEmpty: "ملفات وفيديو الميدتيرم هيظهروا هنا.",
+      noResults: "مفيش نتائج مطابقة", midtermEmpty: "ملفات الميدتيرم هتظهر هنا.",
       footer: "شرح منهج الجامعة في سبعة أيام — بالتوفيق يا بطل", langBtn: "English",
       examOf: "امتحان", qOf: "سؤال", answer: "الإجابة",
       backContents: "محتويات الكتاب", backHome: "كل المواد",
@@ -70,21 +79,19 @@
       search: "Search a subject or lecture…", progress: "Your progress", of: "of", chapters: "lectures",
       continueWhere: "Continue where you left off",
       contents: "Book Contents", contentsSearch: "Search inside the book…",
-      files: "Lecture Files", video: "Explanation Video", summary: "Lecture Summary",
+      files: "Lecture Files", summary: "Lecture Summary",
       important: "Important Expected Questions", exam: "Trial Exam", midterm: "Midterm",
-      openFile: "Open", download: "Download ⬇", watch: "Watch video",
-      videoSoon: "Video coming soon", videoSoonSub: "The lecture explanation video will appear here once ready.",
-      summaryPdfBi: "Summary PDF — English + Arabic",
-      summaryPdfAr: "Summary PDF — Arabic", summaryPdfEn: "Summary PDF — English",
+      openFile: "Open", download: "Download ⬇",
+      summaryPdfBi: "Summary PDF — English with Arabic under each point",
       summaryPdfSub: "A complete file with every important point — download it to your phone or laptop.",
       downloadAll: "Download all subject summaries ⬇",
       startExam: "Start Exam", questions: "questions",
-      subjExam: "Subject Exam", subjExamSub: "40 questions from all lectures, each answer explained.",
+      subjExam: "Comprehensive Exam — All Lectures", subjExamSub: "60 mixed questions from every lecture in the subject, each answer explained.",
       flashcards: "Review Flashcards", flip: "Tap the card to flip it",
       next: "Next", prev: "Previous", finish: "Result", again: "Retake exam", close: "Close",
       correct: "Correct! Well done", wrong: "Not the right answer",
       doneMark: "Done", markDone: "Mark as done", doneOn: "Done ✓",
-      noResults: "No matching results", midtermEmpty: "Midterm files and video will appear here.",
+      noResults: "No matching results", midtermEmpty: "Midterm files will appear here.",
       footer: "University Syllabus in Seven Days — good luck, champ!", langBtn: "العربية",
       examOf: "Exam:", qOf: "Question", answer: "Answer",
       backContents: "Book contents", backHome: "All subjects",
@@ -99,7 +106,19 @@
   };
   const t = k => T[lang][k];
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const rich = s => esc(s).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, '<code dir="ltr">$1</code>');
+  // Bidi isolation: Latin terms inside Arabic sentences keep their correct
+  // position/order (e.g. «أحمد محمد specials علي محمد»), never scrambled.
+  const LAT_RUN = /[A-Za-z0-9]+(?:[._+\-/][A-Za-z0-9]+)*(?:[ ]+[A-Za-z0-9]+(?:[._+\-/][A-Za-z0-9]+)*)*/g;
+  const bidiText = txt => txt.replace(LAT_RUN, m => /[A-Za-z]/.test(m) ? `<bdi class="lat">${m}</bdi>` : m);
+  const rich = s => {
+    const html = esc(s).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, '<code dir="ltr">$1</code>');
+    // isolate Latin runs in text nodes only (never inside tags or <code>)
+    return html.split(/(<[^>]+>)/g).map((part, i, arr) => {
+      if (part.startsWith("<")) return part;
+      if (i > 0 && arr[i - 1].startsWith("<code")) return part;
+      return bidiText(part);
+    }).join("");
+  };
   const subjById = id => DATA.subjects.find(s => s.id === id);
   const setSubjClass = (el, s) => { if (!el || !s) return; el.className = el.className.replace(/\bsubj-\w+/g, "").trim() + " subj-" + s.id; };
   const key = (sid, cid) => sid + ":" + cid;
@@ -157,8 +176,13 @@
       </span>${chips}</div>`;
   }
 
+  function papersHTML() {
+    const pos = [[4,8,-18,150],[16,62,12,120],[30,4,24,105],[46,74,-10,135],[62,10,16,115],[76,58,-22,145],[88,6,10,110],[10,34,28,95],[84,36,-14,100],[38,82,18,90],[58,40,-26,85],[24,86,-8,100]];
+    return pos.map((q,i)=>`<span class="hero-paper" style="inset-inline-start:${q[0]}%;top:${q[1]}%;--rot:${q[2]}deg;--pw:${q[3]}px;--pd:${(-i*0.9).toFixed(1)}s"><i></i><i></i><i></i><i></i></span>`).join("");
+  }
   function renderHome() {
     bookState = null;
+    routePush({ v: "home" });
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     const total = totalCh(), dn = doneCount();
@@ -170,60 +194,21 @@
     app.innerHTML = `
     ${topbarHTML(true)}
     <header class="hero">
-      <div class="aurora" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
-      <div class="hero-grid" id="heroInner">
-        <div class="hero-text">
-          <p class="hero-eyebrow rise"><span aria-hidden="true"></span>${t("eyebrow")}</p>
-          <h1 class="hero-title rise d1">${t("title1")}</h1>
-          <p class="hero-sub rise d2"><span class="hero-sub-main">${t("title2")}</span><span class="hero-sub-sep" aria-hidden="true">—</span><span class="blessing">${t("blessing")}</span></p>
-          <p class="hero-lead rise d3">${t("heroLead")}</p>
-          <div class="hero-cta rise d3">
-            <button class="btn hero-btn-main" data-page="exams">📅 ${t("examSchedule")}</button>
-            <a class="btn hero-btn-ghost" href="#books">${t("browseBooks")}</a>
-          </div>
-          <div class="hero-stats rise d3">
-            <span class="hero-stat"><b data-count="${DATA.subjects.length}">0</b><small>${t("statSubjects")}</small></span>
-            <span class="hero-stat"><b data-count="${total}">0</b><small>${t("statLectures")}</small></span>
-            <span class="hero-stat"><b data-count="${totalImp}">0</b><small>${t("statImportant")}</small></span>
-            <span class="hero-stat"><b data-count="${totalQ}">0</b><small>${t("statQuestions")}</small></span>
-          </div>
+      <div class="hero-papers" aria-hidden="true">${papersHTML()}</div>
+      <div class="hero-center" id="heroInner">
+        <h1 class="hero-title rise d1">${t("title1")}<span class="hero-gold">${t("title2")}</span></h1>
+        <p class="hero-lead rise d2">${lang === "ar" ? "الكتب كلها بقت ستة كتب. لكل كتاب ملخص وامتحان." : "All the material in six books. Every book has a summary and an exam."}</p>
+        <div class="hero-cta rise d3">
+          <a class="btn hero-btn-yellow" href="#books">${lang === "ar" ? "افتح المواد" : "Open the subjects"}</a>
         </div>
-        <div class="hero-visual">${orbitHTML()}</div>
+        <p class="hero-blessing rise d3">${t("blessing")}</p>
       </div>
-      <svg class="hero-wave" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0,55 C240,95 480,5 720,40 C960,75 1200,15 1440,50 L1440,90 L0,90 Z"/></svg>
     </header>
     <main class="books-section" id="books">
-      ${nearestExamHTML()}
-      <h2 class="plan-title reveal"><span class="plan-title-ic" aria-hidden="true">🗓️</span>${t("plan")}</h2>
-      <p class="section-note reveal">${t("heroLead")}</p>
+      <h2 class="plan-title reveal">${lang === "ar" ? "تبدأ بإيه النهاردة؟" : "Where do you start today?"}</h2>
       <div class="books-row">
         ${DATA.subjects.map((s, i) => bookHTML(s, i)).join("")}
       </div>
-        <div class="hero-progress home-progress reveal">
-          <div class="ring-wrap">
-            <svg class="ring" viewBox="0 0 84 84" width="72" height="72" aria-hidden="true">
-              <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#22d3ee"/><stop offset=".5" stop-color="#a78bfa"/><stop offset="1" stop-color="#f472b6"/>
-              </linearGradient></defs>
-              <circle class="ring-bg" cx="42" cy="42" r="34" fill="none" stroke-width="9"/>
-              <circle class="ring-fg" cx="42" cy="42" r="34" fill="none" stroke-width="9" stroke-dashoffset="${213.6 * (1 - pct / 100)}"/>
-            </svg>
-            <div class="ring-num"><span data-count="${pct}">0</span>%</div>
-          </div>
-          <div class="hero-progress-text">
-            <b>${t("progress")}</b>
-            <span>${num(dn)} ${t("of")} ${num(total)} ${t("chapters")}</span>
-            <span class="hero-pbar"><i style="width:${pct}%"></i></span>
-          </div>
-          ${lastSubj ? `<button class="continue-btn" id="continueBtn">▶ ${t("continueWhere")}<small>${esc(sName(lastSubj))}${lastCh ? " — " + esc(chTitle(lastCh)) : ""}</small></button>` : ""}
-        </div>
-      ${featHomeHTML()}
-      <div class="search-wrap reveal">
-        <span class="s-icon" aria-hidden="true">⌕</span>
-        <input id="search" type="search" placeholder="${t("search")}" autocomplete="off">
-      </div>
-      <div class="search-results" id="searchResults"></div>
-      <div class="kbd-hint">${t("kbdHint")}</div>
     </main>
     <footer>${creditHTML()}<p class="footer-line">${t("footer")}</p></footer>`;
     bindHome();
@@ -278,7 +263,6 @@
             <span class="cover-edition">${t("edition")}</span>
           </span>
           <span class="cover-bottom">
-            <span class="cover-author">Ahmed Amer &amp; Ahmed Osman</span>
             <span class="status">${num(total)} ${t("chapters")} · ${num(dn)}/${num(total)} ✓ · ${num(pct)}%</span>
           </span>
           <span class="pbar" aria-hidden="true"><i style="width:${pct}%"></i></span>
@@ -299,8 +283,9 @@
       });
       if (b.classList.contains("book")) tilt(b);
     });
-    bindMenuBtn(); bindFeatHome();
+    bindMenuBtn();
     const input = document.getElementById("search");
+    if (!input) return;
     const box = document.getElementById("searchResults");
     let searchTimer = null;
     input.addEventListener("input", () => {
@@ -339,23 +324,26 @@
      Each spread = .page-start + .page-end, content scrolls in .page-scroll.
      Flip: .flip-leaf overlay, content swaps at midpoint (275ms of 550ms).
      Riffle: 3-7 .riffle-leaf staggered 70ms (opening + long jumps). */
-  const pageCount = s => s.chapters.length + 2;
+  const pageCount = s => s.chapters.length + 3;
   function pageIndex(s) {
     if (!bookState || bookState.view === "contents") return 0;
-    if (bookState.view === "midterm") return s.chapters.length + 1;
+    if (bookState.view === "lectures") return 1;
+    if (bookState.view === "midterm") return s.chapters.length + 2;
     const i = s.chapters.findIndex(c => c.id === bookState.cid);
-    return i < 0 ? 0 : i + 1;
+    return i < 0 ? 0 : i + 2;
   }
   function targetForIndex(s, i) {
     if (i <= 0) return { view: "contents", cid: null };
-    if (i >= s.chapters.length + 1) return { view: "midterm", cid: null };
-    return { view: "chapter", cid: s.chapters[i - 1].id };
+    if (i === 1) return { view: "lectures", cid: null };
+    if (i >= s.chapters.length + 2) return { view: "midterm", cid: null };
+    return { view: "chapter", cid: s.chapters[i - 2].id };
   }
   function setView(s, target) {
     bookState = { sid: s.id, view: target.view, cid: target.cid || null };
     last = { sid: s.id, cid: target.view === "chapter" ? target.cid : null, panel: target.panel || (last && last.sid === s.id && last.cid === target.cid ? last.panel : null) };
     store.set("last", last);
     if (target.view === "chapter" && target.cid) pushRecent(s.id, target.cid, last.panel);
+    routePush({ v: "book", sid: s.id, view: target.view, cid: target.cid || null, panel: target.view === "chapter" ? (target.panel || "summary") : null });
   }
   const dirClass = dir => (dir === "next" ? "flip-dir-next" : "flip-dir-prev") + (lang === "ar" ? " flip-rtl" : " flip-ltr");
   function later(fn, ms) { flipTimers.push(setTimeout(fn, ms)); }
@@ -366,7 +354,8 @@
     if (!s) return;
     pendingPanel = panel || null;
     pendingJump = jump || null;
-    setView(s, chapterId ? { view: "chapter", cid: chapterId, panel: panel || null } : { view: "contents", cid: null });
+    setView(s, chapterId ? { view: "chapter", cid: chapterId, panel: panel || "summary" } : { view: "contents", cid: null });
+    routePush({ v: "book", sid: sid, view: bookState.view, cid: bookState.cid, panel: panel || (chapterId ? "summary" : null) });
     let stage = document.getElementById("bookStage");
     if (!stage) {
       stage = document.createElement("div");
@@ -395,7 +384,6 @@
         <span class="code">${s.code}</span>
         <span class="b-icon">${icon(s.icon)}</span>
         <span class="opening-title">${esc(sName(s))}</span>
-        <span class="cover-author">Ahmed Amer &amp; Ahmed Osman</span>
       </span>`;
     book.appendChild(cover);
     const leaves = [];
@@ -436,8 +424,9 @@
     stopTTS();
     const from = pageIndex(s);
     const to = target.view === "contents" ? 0
-      : target.view === "midterm" ? s.chapters.length + 1
-      : s.chapters.findIndex(c => c.id === target.cid) + 1;
+      : target.view === "lectures" ? 1
+      : target.view === "midterm" ? s.chapters.length + 2
+      : s.chapters.findIndex(c => c.id === target.cid) + 2;
     if (to === from || to < 0) return;
     const dir = to > from ? "next" : "prev";
     if (!mode) mode = Math.abs(to - from) > 1 ? "riffle" : "flip";
@@ -445,6 +434,7 @@
     const book = document.querySelector("#bookStage .open-book");
     if (!book) { setView(s, target); updateSpreadContent(s); return; }
     flipBusy = true;
+    playSound("flip");
     if (mode === "riffle") {
       const n = Math.min(5, Math.max(3, Math.abs(to - from) + 1));
       const leaves = [];
@@ -650,18 +640,19 @@
     const endEl = document.getElementById("pageEnd");
     if (!startEl || !endEl) return;
     let start = "", end = "";
-    if (bookState.view === "contents") { start = subjectStartHTML(s); end = contentsHTML(s); }
+    if (bookState.view === "contents") { start = subjectStartHTML(s); end = subjectTitlePageHTML(s); }
+    else if (bookState.view === "lectures") { start = contentsHTML(s); end = midtermEndHTML(s); }
     else if (bookState.view === "midterm") { start = midtermStartHTML(s); end = midtermEndHTML(s); }
     else {
       const c = s.chapters.find(x => x.id === bookState.cid);
-      if (!c) { start = subjectStartHTML(s); end = contentsHTML(s); }
+      if (!c) { start = subjectStartHTML(s); end = subjectTitlePageHTML(s); }
       else { start = chapterStartHTML(s, c); end = `<div class="ch-panel" id="chPanel"></div>`; }
     }
     startEl.innerHTML = start;
     endEl.innerHTML = end;
     startEl.scrollTop = 0; endEl.scrollTop = 0;
     const book = document.querySelector("#bookStage .open-book");
-    if (book) book.dataset.view = bookState.view;
+    if (book) { book.dataset.view = bookState.view; book.dataset.single = "spread"; }
     // toolbar / edges / tabs state
     const i = pageIndex(s), total = pageCount(s);
     const pn = document.getElementById("pageNum");
@@ -681,35 +672,37 @@
   }
 
   function subjectStartHTML(s) {
-    const totalQ = s.chapters.reduce((a, c) => a + c.quiz.length, 0);
-    const myScores = (scores[s.id] || []).slice(-5).reverse();
-    const myWeak = weak[s.id] || [];
+    const block = (n, id, icon, title, sub) => `
+      <button class="subj-block" id="${id}" style="--d:${n * 0.08}s">
+        <span class="subj-block-num">${n}</span>
+        <span class="subj-block-txt"><b>${icon} ${title}</b><small>${sub}</small></span>
+        <span class="subj-block-arrow" aria-hidden="true">‹</span>
+      </button>`;
     return `
-      <div class="subj-cover">
-        <div class="cover-band">${coverDecoHTML()}
-          <span class="code-tag">${s.code}</span>
-          <h1>${esc(sName(s))}</h1>
-          <span class="b-icon">${icon(s.icon)}</span>
-        </div>
+      <div class="subj-menu">
+        <span class="ch-code">${s.code}</span>
+        <h1 class="subj-menu-title">${esc(sName(s))}</h1>
         <p class="subj-sub">${esc(lang === "ar" ? s.subtitleAr : s.subtitleEn)}</p>
-        <p class="subj-meta">${s.chapters.length} ${t("chapters")} · ${totalQ} ${t("questions")} · ${subjDone(s)}/${s.chapters.length} ✓</p>
-        <div class="subj-progress"><span>${t("progressLabel")}: ${num(Math.round(subjDone(s) / s.chapters.length * 100))}%</span>
-          <span class="hero-pbar subj-pbar"><i style="width:${Math.round(subjDone(s) / s.chapters.length * 100)}%"></i></span></div>
         ${examCountdownHTML(s)}
-        <div class="book-actions">
-          <button class="btn btn-exam" id="subjExamBtn">📝 ${t("subjExam")} (${t("startExam")} · 40)</button>
-          <button class="btn btn-color" id="flashBtn">🃏 ${t("flashcards")}</button>
-          <button class="btn btn-soft" id="dlAllBtn">⬇ ${t("downloadAll")}</button>
-          <button class="btn btn-soft feat-btn" id="voiceContentsBtn">🔊 ${t("listenContents")}</button>
-          <button class="btn btn-outline" id="backHomeBtn">📚 ${t("backHome")}</button>
+        <div class="subj-blocks">
+          ${block(1, "subjLecturesBtn", "📖", lang === "ar" ? "محتوى الكتاب" : "Book contents", (lang === "ar" ? "المحاضرات" : "Lectures") + " · " + s.chapters.length + " " + t("chapters"))}
+          ${block(2, "subjExamBtn", "📝", t("subjExam"), t("subjExamSub") + " · 60")}
+          ${block(3, "dlAllBtn", "⬇", t("downloadAll"), lang === "ar" ? "كل ملخصات المادة PDF" : "All subject summaries as PDF")}
+          ${block(4, "backHomeBtn", "📚", t("backHome"), lang === "ar" ? "ارجع لكل المواد" : "Back to all subjects")}
         </div>
-        ${pomodoroHTML()}
-        ${myScores.length ? `<div style="text-align:start;margin-top:20px"><b>${t("lastScores")}:</b>
-          <div class="score-history">${myScores.map(x => `<span class="score-pill">${esc(x.label)} · ${x.score}/${x.total} (${x.pct}%)</span>`).join("")}</div></div>` : ""}
-        ${myWeak.length ? `<div class="weak-box" style="text-align:start">
-          <h3>🎯 ${t("weakTitle")} (${myWeak.length})</h3><p>${t("weakSub")}</p>
-          <div class="btn-row"><button class="btn btn-color" id="weakExamBtn">${t("weakExam")}</button>
-          <button class="btn btn-outline" id="weakClearBtn">${t("weakClear")}</button></div></div>` : ""}
+      </div>`;
+  }
+
+  function subjectTitlePageHTML(s) {
+    return `
+      <div class="title-page">
+        <span class="title-page-frame">
+          <span class="code-tag">${s.code}</span>
+          <span class="b-icon">${icon(s.icon)}</span>
+          <span class="title-page-name">${esc(sName(s))}</span>
+          <span class="title-page-sub">${esc(lang === "ar" ? s.subtitleAr : s.subtitleEn)}</span>
+          <span class="title-page-meta">${s.chapters.length} ${t("chapters")}</span>
+        </span>
       </div>`;
   }
 
@@ -755,16 +748,11 @@
       <h2 class="ch-title">${esc(chTitle(c))}</h2>
       <div class="ch-actions" id="chActions">
         <button class="chip" data-act="files">📄 ${t("files")}</button>
-        <button class="chip" data-act="video">▶ ${t("video")}</button>
         <button class="chip" data-act="summary">✦ ${t("summary")}</button>
         <button class="chip" data-act="important">★ ${t("important")}</button>
         <button class="chip" data-act="exam">📝 ${t("exam")} (${c.quiz.length})</button>
-        <button class="chip chip-feat" data-act="flashcards">🃏 ${t("flashcards")}</button>
-        <button class="chip chip-feat" data-act="oneminute">⏱ ${t("oneMinute")}</button>
-        <button class="chip chip-feat" data-act="traps">🪤 ${t("traps")}</button>
-        <button class="chip chip-feat" data-act="print">🖨 ${t("printSheet")}</button>
+        <button class="chip" data-act="traps">🪤 ${t("traps")}</button>
       </div>
-      <button class="voice-main-btn" id="voiceChapterBtn">🔊 ${t("listenSummary")}<small>${esc(chTitle(c))}</small></button>
       <div class="nav-row">
         <button class="btn btn-soft" data-nav="contents">📖 ${t("backContents")}</button>
         <button class="btn btn-outline done-btn ${isDone ? "on" : ""}" id="doneBtn">${isDone ? t("doneOn") : "✓ " + t("markDone")}</button>
@@ -792,7 +780,7 @@
     return `
       <div class="contents-head"><h2>🎯 ${t("midterm")}</h2><span class="ch-code">${s.code}</span></div>
       ${files ? `<div class="file-grid">${files}</div>` : `<p class="empty-line">${t("midtermEmpty")}</p>`}
-      ${m.video ? `<div class="ch-actions"><button class="chip" id="midVideoBtn">▶ ${t("video")}</button></div>` : ""}`;
+`;
   }
 
   function fileCardHTML(href, label, sub) {
@@ -811,15 +799,11 @@
     if (!stage) return;
     const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
     on("backHomeBtn", closeBook);
-    on("voiceContentsBtn", () => speakItems(
-      s.chapters.map((c, i) => ({ text: (lang === "ar" ? "المحاضرة " : "Lecture ") + (i + 1) + ": " + chTitle(c), el: null })),
-      t("listenContents") + " — " + sName(s)));
-    on("subjExamBtn", () => startQuiz(s, null));
-    on("flashBtn", () => startFlashcards(s));
+    on("subjLecturesBtn", () => navigate(s, { view: "lectures", cid: null }, "flip"));
+    on("subjExamBtn", () => riffleThen(() => startQuiz(s, null)));
     on("dlAllBtn", () => downloadAllSummaries(s));
     on("weakExamBtn", () => startWeakQuiz(s));
     on("weakClearBtn", () => { weak[s.id] = []; store.set("weak", weak); updateSpreadContent(s); });
-    bindPomodoro(stage);
     // contents jump = riffle, then land
     stage.querySelectorAll("[data-ch]").forEach(b =>
       b.onclick = () => gotoChapter(s, b.dataset.ch, "riffle"));
@@ -853,8 +837,6 @@
         }
         if (done[k]) { playSound("done"); toast("✓ " + t("doneMark")); }
       };
-      const vcb = document.getElementById("voiceChapterBtn");
-      if (vcb) vcb.onclick = () => speakChapterSummary(s, c);
       const notesEl = document.getElementById("chapterNotes");
       if (notesEl) {
         let notesTimer = null;
@@ -867,14 +849,47 @@
         });
       }
       // summary panel default open on the chapter page (or the exact panel we left / jumped to)
-      const wantPanel = (pendingJump && pendingJump.panel) || pendingPanel || "summary";
+      const wantPanel = (pendingJump && pendingJump.panel) || pendingPanel || null;
       pendingPanel = null;
-      const panelBtn = stage.querySelector(`[data-act="${wantPanel}"]`) || stage.querySelector('[data-act="summary"]');
+      const panelBtn = wantPanel ? stage.querySelector(`[data-act="${wantPanel}"]`) : null;
       if (panelBtn) showPanel(s, c, panelBtn.dataset.act, panelBtn);
+      else { const pp = document.getElementById("chPanel"); if (pp) pp.innerHTML = `<div class="panel-placeholder"><span aria-hidden="true">👈</span><p>${lang === "ar" ? "اختار من الخيارات اللي على الجنب، وكل اختيار هيفتح صفحته هنا." : "Pick an option from the side — each one opens its page here."}</p></div>`; }
       if (pendingJump) { const j = pendingJump; pendingJump = null; setTimeout(() => applyJumpHighlight(j), reduced ? 60 : 1850); }
     }
-    const mv = document.getElementById("midVideoBtn");
-    if (mv) mv.onclick = () => playVideo(s, { id: "midterm", titleAr: "الميدتيرم", titleEn: "Midterm", video: s.midterm.video });
+  }
+
+  function riffleThen(fn) {
+    const book = document.querySelector("#bookStage .open-book");
+    if (!book || reduced) { fn(); return; }
+    playSound("flip");
+    const leaves = [];
+    for (let i = 0; i < 5; i++) {
+      const leaf = document.createElement("div");
+      leaf.className = "riffle-leaf " + dirClass("next");
+      leaf.style.animationDelay = (i * 80) + "ms";
+      leaf.setAttribute("aria-hidden", "true");
+      book.appendChild(leaf); leaves.push(leaf);
+    }
+    setTimeout(() => { leaves.forEach(l => l.remove()); fn(); }, 620);
+  }
+  function flipToSinglePage(which) {
+    const book = document.querySelector("#bookStage .open-book");
+    if (!book) return;
+    playSound("flip");
+    const leaf = document.createElement("div");
+    leaf.className = "flip-leaf " + dirClass(which === "end" ? "next" : "prev");
+    leaf.setAttribute("aria-hidden", "true");
+    leaf.innerHTML = '<div class="flip-face flip-front"></div><div class="flip-face flip-back"></div>';
+    book.appendChild(leaf);
+    setTimeout(() => {
+      const sc = document.getElementById(which === "end" ? "pageEnd" : "pageStart");
+      if (sc) sc.scrollTop = 0; }, 240);
+    setTimeout(() => leaf.remove(), 560);
+  }
+  function trapsHTML(s, c) {
+    const traps = trapsFor(s, c).slice(0, 12);
+    return `<p class="quiz-meta">${t("trapNote")}</p>
+      <div class="trap-grid">${traps.map(x => trapCardHTML(x)).join("") || `<p class="empty-line">—</p>`}</div>`;
   }
 
   function showPanel(s, c, act, btn) {
@@ -884,105 +899,69 @@
     if (act === "exam") { startQuiz(s, c); return; }
     if (act === "flashcards") { startFlashcards(s, c); return; }
     if (act === "oneminute") { openOneMinute(s, c); return; }
-    if (act === "traps") { openTraps(s, c); return; }
     if (act === "print") { printCheatSheet(s, c); return; }
     document.querySelectorAll("#chActions .chip").forEach(x => x.classList.remove("active"));
     if (btn) btn.classList.add("active");
-    const heads = { files: "📄 " + t("files"), video: "▶ " + t("video"), summary: "✦ " + t("summary"), important: "★ " + t("important") };
-    const head = `<div class="panel-head"><span>${heads[act] || ""}</span><small>${esc(c.code)}</small></div>`;
+    const heads = { files: "📄 " + t("files"), summary: "✦ " + t("summary"), important: "★ " + t("important"), traps: "🪤 " + t("traps") };
+    const head = `<div class="panel-head"><button class="btn btn-soft panel-back" id="panelBack">↩ ${lang === "ar" ? "اختيارات المحاضرة" : "Lecture options"}</button><span>${heads[act] || ""}</span><small>${esc(c.code)}</small></div>`;
     if (act === "files") panel.innerHTML = head + filesHTML(s, c);
-    else if (act === "video") panel.innerHTML = head + videoHTML(s, c);
     else if (act === "summary") panel.innerHTML = head + summaryHTML(s, c);
     else if (act === "important") panel.innerHTML = head + importantHTML(s, c);
+    else if (act === "traps") panel.innerHTML = head + trapsHTML(s, c);
     last = { sid: s.id, cid: c.id, panel: act }; store.set("last", last);
+    routePush({ v: "book", sid: s.id, view: "chapter", cid: c.id, panel: act });
     pushRecent(s.id, c.id, act);
     const endEl = document.getElementById("pageEnd");
     if (endEl) endEl.scrollTop = 0;
     panel.classList.remove("panel-in"); void panel.offsetWidth; panel.classList.add("panel-in");
-    const vb = panel.querySelector("[data-play]");
-    if (vb) vb.onclick = () => playVideo(s, c);
+    flipToSinglePage("end");
+    const pb = document.getElementById("panelBack");
+    if (pb) pb.onclick = () => flipToSinglePage("start");
     panel.querySelectorAll(".fc-dl").forEach(a => a.addEventListener("click", () => toast(t("dlStarted"))));
     bindCopyButtons(panel);
-    panel.querySelectorAll("[data-tts]").forEach(b => b.onclick = () => speakChapterSummary(s, c));
-    const impBtn = panel.querySelector("[data-tts-important]");
-    if (impBtn) impBtn.onclick = () => speakItems(
-      (c.important || []).map((q, i) => ({
-        text: (lang === "ar" ? "سؤال " : "Question ") + (i + 1) + ". " + q.q + ". " + t("answer") + ": " + stripMd(q.a),
-        el: panel.querySelectorAll(".imp-item")[i] || null, open: true
-      })), t("listenImportant") + " — " + chTitle(c));
     const prBtn = panel.querySelector("[data-print]");
     if (prBtn) prBtn.onclick = () => printCheatSheet(s, c);
   }
 
   function filesHTML(s, c) {
-    const voiceBtn = `<div class="panel-tools"><button class="tool-btn tts-btn voice-btn" data-tts>🔊 ${t("listenSummary")}</button></div>`;
-    if (!c.files || !c.files.length) return voiceBtn + `<p class="empty-line">—</p>`;
-    return voiceBtn + `<div class="file-grid">${c.files.map((f, fi) =>
+    if (!c.files || !c.files.length) return `<p class="empty-line">—</p>`;
+    return `<div class="file-grid">${c.files.map((f, fi) =>
       fileCardHTML(`assets/files/${s.id}/${f.dest}`, f.label, "PDF")).join("")}</div>`;
   }
 
-  function videoHTML(s, c) {
-    return `
-    <div class="panel-tools"><button class="tool-btn tts-btn voice-btn" data-tts>🔊 ${t("listenSummary")}</button></div>
-    <div class="video-thumb" data-play role="button" tabindex="0" aria-label="${t("watch")}">
-      <div class="play-btn"></div>
-      <div class="vt-sub">${t("video")}</div>
-      <div class="vt-title">${esc(chTitle(c))}</div>
-    </div>`;
-  }
-
-  function playVideo(s, c) {
-    const modal = document.getElementById("videoModal");
-    const body = document.getElementById("videoBody");
-    document.getElementById("videoTitle").textContent = t("video") + " — " + chTitle(c);
-    const src = c.video || "";
-    const isUrl = /^https?:\/\//.test(src);
-    body.innerHTML = `<div class="empty-video">⏳</div>`;
-    modal.classList.remove("hidden");
-    const showSoon = () => {
-      body.innerHTML = `<div class="empty-video"><div class="soon-ic">🎬</div><h4>${t("videoSoon")}</h4><p>${t("videoSoonSub")}</p></div>`;
-    };
-    if (!src) { showSoon(); return; }
-    if (isUrl && /youtube\.com|youtu\.be/.test(src)) {
-      const m = src.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{6,})/);
-      if (m) { body.innerHTML = `<iframe src="https://www.youtube.com/embed/${m[1]}" allowfullscreen allow="autoplay; encrypted-media"></iframe>`; return; }
-    }
-    const v = document.createElement("video");
-    v.controls = true; v.autoplay = true; v.playsInline = true; v.src = src;
-    v.onerror = showSoon;
-    body.innerHTML = ""; body.appendChild(v);
-    v.play().catch(() => {});
-  }
-
   function summaryHTML(s, c) {
-    const blocks = (c.summary && c.summary[lang]) || [];
+    // One bilingual version: English point, Arabic translation directly under it.
+    const enBlocks = (c.summary && c.summary.en) || [];
+    const arBlocks = (c.summary && c.summary.ar) || [];
     const pdf = c.summaryPdf || {};
-    const pdfCards = (pdf.bi || pdf.ar || pdf.en) ? `
+    const pdfCards = pdf.bi ? `
       <div class="file-grid" style="margin-bottom:16px">
-        ${pdf.bi ? fileCardHTML(pdf.bi, t("summaryPdfBi"), t("summaryPdfSub")) : ""}
-        ${pdf.ar ? fileCardHTML(pdf.ar, t("summaryPdfAr"), t("summaryPdfSub")) : ""}
-        ${pdf.en ? fileCardHTML(pdf.en, t("summaryPdfEn"), t("summaryPdfSub")) : ""}
+        ${fileCardHTML(pdf.bi, t("summaryPdfBi"), t("summaryPdfSub"))}
       </div>` : "";
     const toolbar = `<div class="panel-tools">
-        <button class="tool-btn tts-btn voice-btn" data-tts>🔊 ${t("listenSummary")}</button>
         <button class="tool-btn print-btn" data-print>🖨 ${t("printSheet")}</button>
       </div>`;
-    return pdfCards + toolbar + `<div class="summary-blocks">${blocks.map((b, i) => {
+    return pdfCards + toolbar + `<div class="summary-blocks">${enBlocks.map((b, i) => {
+      const ab = arBlocks[i] || { h: "", points: [] };
       const blockId = `sum:${s.id}:${c.id}:${i}`;
       return `
       <section class="sum-block" data-jump-target="${esc(blockId)}" style="--d:${i * 0.06}s">
-        <h4><span class="sum-num">${i + 1}</span>${esc(b.h)}
-        </h4>
-        <ul>${b.points.map((p, pi) => {
+        <h4 dir="ltr"><span class="sum-num">${i + 1}</span>${esc(b.h)}</h4>
+        ${ab.h ? `<div class="sum-h-ar" dir="rtl">${esc(ab.h)}</div>` : ""}
+        <ul class="sum-pairs">${b.points.map((p, pi) => {
           const pointId = `point:${s.id}:${c.id}:${i}:${pi}`;
-          return `<li class="sum-point" data-jump-target="${esc(pointId)}">${rich(p)}</li>`;
+          const arP = ab.points[pi] || "";
+          return `<li class="sum-point" data-jump-target="${esc(pointId)}">
+            <div class="sum-en" dir="ltr">${rich(p)}</div>
+            ${arP ? `<div class="sum-ar" dir="rtl">${rich(arP)}</div>` : ""}
+          </li>`;
         }).join("")}</ul>
       </section>`;
     }).join("")}</div>`;
   }
 
   function importantHTML(s, c) {
-    return `<div class="panel-tools"><button class="tool-btn tts-btn voice-btn" data-tts-important>🔊 ${t("listenImportant")}</button></div><div class="important-list" dir="ltr">${(c.important || []).map((q, i) => {
+    return `<div class="important-list" dir="ltr">${(c.important || []).map((q, i) => {
       const qid = `imp:${s.id}:${c.id}:${i}`;
       return `
       <details class="imp-item" data-jump-target="${esc(qid)}" style="--d:${i * 0.04}s">
@@ -990,7 +969,7 @@
         <div class="imp-tools">
           <button class="copy-btn" data-copy="${esc(q.q + "\n" + t("answer") + ": " + q.a)}" title="${t("copyQ")}">⧉ ${t("copyQ")}</button>
         </div>
-        <div class="imp-ans"><b>${t("answer")}:</b> ${rich(q.a)}</div>
+        <div class="imp-ans"><b>${t("answer")}:</b> ${rich(q.a)}${q.ar ? `<div class="imp-ar" dir="rtl" lang="ar">${rich(q.ar)}</div>` : ""}</div>
       </details>`;
     }).join("")}</div>`;
   }
@@ -1014,8 +993,14 @@
 
   function startQuiz(s, chapter, seed) {
     const all = s.chapters.flatMap(c => c.quiz.map(q => ({ ...q, _ch: c.code, _cid: c.id })));
-    const pool = chapter ? chapter.quiz.map(q => ({ ...q, _ch: chapter.code, _cid: chapter.id }))
-      : (seed ? seededShuffle(all, seed) : shuffle(all)).slice(0, 40);
+    let pool;
+    if (chapter) pool = chapter.quiz.map(q => ({ ...q, _ch: chapter.code, _cid: chapter.id }));
+    else { // comprehensive subject exam: 60 mixed, balanced across lectures
+      const per = Math.max(1, Math.floor(60 / s.chapters.length));
+      pool = s.chapters.flatMap(c => shuffle(c.quiz.map(q => ({ ...q, _ch: c.code, _cid: c.id }))).slice(0, per));
+      if (pool.length < 60) pool = pool.concat(shuffle(all.filter(q => !pool.includes(q))).slice(0, 60 - pool.length));
+      pool = shuffle(pool).slice(0, 60);
+    }
     beginQuiz(s, chapter ? chTitle(chapter) : t("subjExam"), pool, false, { cid: chapter ? chapter.id : null, seed: seed || Math.floor(Math.random() * 1e9) });
   }
   function startWeakQuiz(s) {
@@ -1151,7 +1136,6 @@
         </div></div>
         <div class="btn-row" style="justify-content:space-between;margin-top:18px">
           <button class="btn btn-soft" id="fcPrev">${t("prev")}</button>
-          <button class="btn btn-soft voice-btn" id="fcVoice">🔊 ${t("listenSummary")}</button>
           <button class="btn btn-color" style="--c:${s.color};--cd:${s.dark}" id="fcNext">${t("next")}</button>
         </div>`;
       const fc = document.getElementById("fc");
@@ -1159,9 +1143,6 @@
         const inner = fc.querySelector(".fc-inner");
         inner.style.transform = inner.style.transform ? "" : "rotateY(180deg)";
       };
-      document.getElementById("fcVoice").onclick = () => speakItems(
-        [{ text: cards[i].q + ". " + t("answer") + ": " + stripMd(cards[i].a), el: document.getElementById("fc") }],
-        t("flashcards") + " — " + sName(s));
       document.getElementById("fcNext").onclick = () => { i = (i + 1) % cards.length; draw(); };
       document.getElementById("fcPrev").onclick = () => { i = (i - 1 + cards.length) % cards.length; draw(); };
     };
@@ -1221,10 +1202,6 @@
     });
   }
 
-  document.querySelectorAll("[data-close-video]").forEach(el => el.addEventListener("click", () => {
-    document.getElementById("videoModal").classList.add("hidden");
-    document.getElementById("videoBody").innerHTML = "";
-  }));
   document.querySelectorAll("[data-close-quiz]").forEach(el => el.addEventListener("click", closeQuiz));
   document.addEventListener("keydown", e => {
     const quizOpen = !document.getElementById("quizModal").classList.contains("hidden");
@@ -1234,8 +1211,6 @@
       const fm = document.getElementById("featModal");
       if (fm && !fm.classList.contains("hidden")) { closeFeatModal(); return; }
       if (quizOpen) { closeQuiz(); return; }
-      const vm = document.getElementById("videoModal");
-      if (!vm.classList.contains("hidden")) { vm.classList.add("hidden"); document.getElementById("videoBody").innerHTML = ""; return; }
       if (bookState) closeBook();
       return;
     }
@@ -1247,7 +1222,7 @@
     if (e.key === back) { goPrev(s); return; }
     if (bookState.view === "chapter" && bookState.cid && ["1", "2", "3", "4", "5"].includes(e.key)) {
       const idx = s.chapters.findIndex(c => c.id === bookState.cid);
-      const acts = ["files", "video", "summary", "important", "exam"];
+      const acts = ["files", "summary", "important", "exam", "traps"];
       const act = acts[+e.key - 1];
       const btn = document.querySelector(`#chActions [data-act="${act}"]`);
       showPanel(s, s.chapters[idx], act, btn);
@@ -1257,7 +1232,7 @@
   /* ================= FEATURES (curated, content only) =================
      Pages: books / GPA / schedules / tools / settings /
      weak notebook / SRS / exam review.
-     Study tools: pomodoro, TTS, print cheat-sheet, PWA shell. */
+     Study tools: print cheat-sheet, PWA shell. */
   Object.assign(T.ar, {
     booksTab: "الكتب", tools: "أدوات المذاكرة", settings: "الإعدادات", weakNotebook: "دفتر نقط الضعف",
     
@@ -1265,7 +1240,7 @@
     recent: "آخر ما فتحته", oneMinute: "ملخص في دقيقة", traps: "فخاخ الامتحان", srs: "مراجعة متباعدة", 
     oral: "الدكتور يسألك", myNotes: "ملاحظاتي",
     notesPlaceholder: "اكتب ملاحظاتك هنا… بتتحفظ على جهازك", savedLocally: "اتحفظت ✓",
-    copyQ: "انسخ", copied: "اتنسخ ✓", printSheet: "اطبع الملخص", listenSummary: "اسمع الشرح", listenImportant: "اسمع الأسئلة وإجاباتها", listenTraps: "اسمع الفخاخ", listenContents: "اسمع محتويات المادة", voicePause: "إيقاف مؤقت", voiceResume: "كمّل", voiceStop: "وقف الصوت", voiceSpeed: "السرعة", voicePrev: "اللي قبله", voiceNext: "اللي بعده", noArVoice: "جهازك مفيهوش صوت عربي مثبت — هنحاول بصوت الجهاز الافتراضي، ولو الصوت مش واضح ثبّت صوت عربي من إعدادات الجهاز.", voiceUnsupported: "المتصفح ده مش بيدعم قراءة الصوت.",
+    copyQ: "انسخ", copied: "اتنسخ ✓", printSheet: "اطبع الملخص", voicePause: "إيقاف مؤقت", voiceResume: "كمّل", voiceStop: "وقف الصوت", voiceSpeed: "السرعة", voicePrev: "اللي قبله", voiceNext: "اللي بعده", noArVoice: "جهازك مفيهوش صوت عربي مثبت — هنحاول بصوت الجهاز الافتراضي، ولو الصوت مش واضح ثبّت صوت عربي من إعدادات الجهاز.", voiceUnsupported: "المتصفح ده مش بيدعم قراءة الصوت.",
     stopListen: "وقف الصوت", nightMode: "وضع الليل", fontSize: "حجم الخط", sound: "الأصوات",
     themePaper: "فاتح", themeNight: "ليلي", language: "اللغة", remove: "شيلها", know: "عرفتها", dontKnow: "معرفتهاش", halfKnow: "نص نص", revealAnswer: "ورّيني الإجابة",
     thinkTime: "فكّر…", 
@@ -1273,7 +1248,7 @@
     examToday: "الامتحان النهاردة!", examPassed: "معاد الامتحان عدّى حسب الجدول المقترح",
     reviewAnswers: "راجع إجاباتك", wrongOnly: "الغلط بس", allQuestions: "كل الأسئلة",
     yourAnswer: "إجابتك", correctAnswer: "الإجابة الصح", 
-    focusTimer: "مؤقّت التركيز", start: "ابدأ", pause: "وقف", reset: "صفّر", work: "تركيز", breakTime: "راحة",
+    start: "ابدأ", pause: "وقف", reset: "صفّر", work: "تركيز", breakTime: "راحة",
     dueToday: "مستحق النهاردة", upcoming: "جاي بعدين", showAnswer: "ورّيني الإجابة",
     topPoints: "أهم النقط", expectedQ: "أسئلة متوقعة", trapNote: "فخاخ متجمعة من شرح إجابات الأسئلة — ركّز فيها.",
     emptyWeak: "مفيش نقط ضعف — امتحن نفسك ولو غلطت هتتجمع هنا.",
@@ -1289,7 +1264,7 @@
     examSchedule: "جدول الامتحانات", weeklyTable: "جدول المحاضرات الأسبوعي", weeklyNote: "ضيف محاضراتك بنفسك — بتتحفظ على جهازك.",
     addLecture: "ضيف محاضرة", subject: "المادة", dayLabel: "اليوم", timeLabel: "الوقت", placeLabel: "المكان (اختياري)",
     icsBtn: "نزّل مواعيد الامتحانات (.ics)", subjectPacks: "حزم ملخصات المواد", subjectPacksNote: "نزّل كل ملخصات المادة مرة واحدة، أو افتح كتابها.",
-    toolsAsk: "اسأل وراجع", toolsExam: "امتحانات وتدريب", toolsFocus: "تركيز وحساب", voiceSpeedSetting: "سرعة صوت الشرح", gpaTarget: "هدف المعدل", gpaTargetNote: "اكتب المعدل اللي عايز توصله وهنوريك تركيبات تقديرات توصلك ليه (٦ مواد × ٣ ساعات).",
+    toolsAsk: "اسأل وراجع", toolsExam: "امتحانات وتدريب", toolsFocus: "حساب المعدل", gpaTarget: "هدف المعدل", gpaTargetNote: "اكتب المعدل اللي عايز توصله وهنوريك تركيبات تقديرات توصلك ليه (٦ مواد × ٣ ساعات).",
     targetCombos: "تركيبات توصلك لهدفك", noCombos: "الهدف ده محتاج تقديرات أعلى من التركيبات المعروضة.",
     studyNow: "ماذا أذاكر الآن؟", studyNowBtn: "ابدأ المذاكرة", notifyExam: "تنبيه قبل أقرب امتحان",
     notifyNote: "تنبيه من المتصفح قبل الامتحان بيومين — اختياري ومقفول افتراضيًا.", notifyDenied: "المتصفح رفض إذن التنبيهات.",
@@ -1316,7 +1291,7 @@
     recent: "Recently opened", oneMinute: "One-Minute Summary", traps: "Exam Traps", srs: "Spaced Review", 
     oral: "The Doctor Asks You", myNotes: "My Notes",
     notesPlaceholder: "Write your notes here… saved on your device", savedLocally: "Saved ✓",
-    copyQ: "Copy", copied: "Copied ✓", printSheet: "Print cheat-sheet", listenSummary: "Listen to the explanation", listenImportant: "Listen to questions & answers", listenTraps: "Listen to the traps", listenContents: "Listen to subject contents", voicePause: "Pause", voiceResume: "Resume", voiceStop: "Stop voice", voiceSpeed: "Speed", voicePrev: "Previous", voiceNext: "Next", noArVoice: "No Arabic voice is installed on this device — trying the default voice. Install an Arabic voice in device settings for clear speech.", voiceUnsupported: "This browser does not support voice playback.",
+    copyQ: "Copy", copied: "Copied ✓", printSheet: "Print cheat-sheet", voicePause: "Pause", voiceResume: "Resume", voiceStop: "Stop voice", voiceSpeed: "Speed", voicePrev: "Previous", voiceNext: "Next", noArVoice: "No Arabic voice is installed on this device — trying the default voice. Install an Arabic voice in device settings for clear speech.", voiceUnsupported: "This browser does not support voice playback.",
     stopListen: "Stop audio", nightMode: "Night mode", fontSize: "Font size", sound: "Sounds",
     themePaper: "Light", themeNight: "Night", language: "Language", remove: "Remove", know: "I knew it", dontKnow: "Didn't know", halfKnow: "Halfway", revealAnswer: "Show model answer",
     thinkTime: "Think…", 
@@ -1324,7 +1299,7 @@
     examToday: "Exam is today!", examPassed: "Exam date passed per the proposed schedule",
     reviewAnswers: "Review answers", wrongOnly: "Wrong only", allQuestions: "All questions",
     yourAnswer: "Your answer", correctAnswer: "Correct answer", 
-    focusTimer: "Focus timer", start: "Start", pause: "Pause", reset: "Reset", work: "Focus", breakTime: "Break",
+    start: "Start", pause: "Pause", reset: "Reset", work: "Focus", breakTime: "Break",
     dueToday: "Due today", upcoming: "Coming up", showAnswer: "Show answer",
     topPoints: "Top points", expectedQ: "Expected questions", trapNote: "Traps collected from answer explanations — watch these.",
     emptyWeak: "No weak points — take an exam and mistakes collect here.",
@@ -1340,7 +1315,7 @@
     examSchedule: "Exam Schedule", weeklyTable: "Weekly Lecture Timetable", weeklyNote: "Add your own lectures — saved on your device.",
     addLecture: "Add lecture", subject: "Subject", dayLabel: "Day", timeLabel: "Time", placeLabel: "Place (optional)",
     icsBtn: "Download exam dates (.ics)", subjectPacks: "Subject Summary Packs", subjectPacksNote: "Download all summaries of a subject at once, or open its book.",
-    toolsAsk: "Ask & Review", toolsExam: "Exams & Practice", toolsFocus: "Focus & Calculate", voiceSpeedSetting: "Voice explanation speed", gpaTarget: "GPA target", gpaTargetNote: "Enter the GPA you want and see grade combinations that reach it (6 courses × 3 hours).",
+    toolsAsk: "Ask & Review", toolsExam: "Exams & Practice", toolsFocus: "GPA", gpaTarget: "GPA target", gpaTargetNote: "Enter the GPA you want and see grade combinations that reach it (6 courses × 3 hours).",
     targetCombos: "Combinations that reach your target", noCombos: "That target needs higher grades than the combinations shown.",
     studyNow: "What should I study now?", studyNowBtn: "Start studying", notifyExam: "Remind me before the nearest exam",
     notifyNote: "A browser notification two days before the exam — optional, off by default.", notifyDenied: "The browser denied notification permission.",
@@ -1363,13 +1338,13 @@
 
   let notes = store.get("notes", {});
   let recent = store.get("recent", []);
-  let prefs = Object.assign({ night: false, font: 1, sound: false }, store.get("prefs", {}));
+  let prefs = Object.assign({ night: false, font: 1, sound: true }, store.get("prefs", {}));
   let srs = store.get("srs", {});
   Object.keys(srs).forEach(k => { if (srs[k] && srs[k].kind === "star") delete srs[k]; });
   let lastReview = store.get("lastReview", null);
   let pendingPanel = null, pendingJump = null;
   const EXAM_ORDER = ["it312", "cs304", "cs301", "cs303", "cs412", "cs302"];
-  const EXAM_DATES = { it312: "2027-01-03", cs304: "2027-01-06", cs301: "2027-01-10", cs303: "2027-01-13", cs412: "2027-01-17", cs302: "2027-01-19" };
+  const EXAM_DATES = { it312: "2027-01-03", cs304: "2027-01-06", cs301: "2027-01-10", cs303: "2027-01-13", cs412: "2027-01-17", cs302: "2027-01-20" };
   const hashStr = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
   function seededShuffle(a, seed) {
     a = a.slice(); let s = (seed >>> 0) || 1;
@@ -1388,13 +1363,33 @@
     if (!prefs.sound) return;
     try {
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const now = audioCtx.currentTime;
+      if (kind === "flip") {
+        // synthesized paper page-flip: filtered noise whoosh, no audio file
+        const dur = 0.38, buf = audioCtx.createBuffer(1, audioCtx.sampleRate * dur, audioCtx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) { const x = i / d.length; d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * x) * (1 - x * 0.35); }
+        const src = audioCtx.createBufferSource(); src.buffer = buf;
+        const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 0.9;
+        bp.frequency.setValueAtTime(650, now);
+        bp.frequency.exponentialRampToValueAtTime(2600, now + dur * 0.55);
+        bp.frequency.exponentialRampToValueAtTime(900, now + dur);
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.22, now + 0.09);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        src.connect(bp); bp.connect(g); g.connect(audioCtx.destination);
+        src.start(now); src.stop(now + dur);
+        return;
+      }
       const o = audioCtx.createOscillator(), g = audioCtx.createGain();
       o.connect(g); g.connect(audioCtx.destination);
-      const f = { click: 620, flip: 340, correct: 880, wrong: 220, done: 990 }[kind] || 520;
+      const f = { click: 620, correct: 880, wrong: 220, done: 990 }[kind] || 520;
       o.frequency.value = f; o.type = "sine";
-      g.gain.setValueAtTime(0.06, audioCtx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.14);
-      o.start(); o.stop(audioCtx.currentTime + 0.15);
+      g.gain.setValueAtTime(0.06, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      o.start(); o.stop(now + 0.15);
     } catch (e) {}
   }
 
@@ -1469,52 +1464,6 @@
     const days = Math.round((new Date(d + "T00:00:00") - new Date(todayKey() + "T00:00:00")) / 86400000);
     const label = days > 0 ? `⏳ ${num(days)} ${t("daysLeft")}` : days === 0 ? "⏳ " + t("examToday") : "⏳ " + t("examPassed");
     return `<div class="exam-countdown"><b>${label}</b><small>${s.code} · ${d} · ${t("examAt")} · ${t("proposedSchedule")}</small></div>`;
-  }
-
-  /* ---- pomodoro (small, in book) ---- */
-  const pomo = { mode: "work", left: 25 * 60, running: false, timer: null };
-  function pomodoroHTML() {
-    return `<div class="pomodoro-widget">
-      <span class="pomodoro-label">🍅 ${t("focusTimer")}</span>
-      <span class="pomodoro-time" id="pomoTime">${fmtTime(pomo.left * 1000)}</span>
-      <span class="pomodoro-mode" id="pomoMode">${pomo.mode === "work" ? t("work") : t("breakTime")}</span>
-      <span class="pomodoro-btns">
-        <button class="tool-btn pomodoro-btn" data-pomo="toggle">${pomo.running ? t("pause") : t("start")}</button>
-        <button class="tool-btn pomodoro-btn" data-pomo="mode">25/5</button>
-        <button class="tool-btn pomodoro-btn" data-pomo="reset">${t("reset")}</button>
-      </span></div>`;
-  }
-  function pomoPaint() {
-    const timeEl = document.getElementById("pomoTime"), modeEl = document.getElementById("pomoMode");
-    if (timeEl) timeEl.textContent = fmtTime(pomo.left * 1000);
-    if (modeEl) modeEl.textContent = pomo.mode === "work" ? t("work") : t("breakTime");
-    document.querySelectorAll('[data-pomo="toggle"]').forEach(b => b.textContent = pomo.running ? t("pause") : t("start"));
-  }
-  function bindPomodoro(root) {
-    (root || document).querySelectorAll("[data-pomo]").forEach(btn => {
-      if (btn._pomoBound) return; btn._pomoBound = true;
-      btn.onclick = () => {
-        const act = btn.dataset.pomo;
-        if (act === "mode") { pomo.mode = pomo.mode === "work" ? "break" : "work"; pomo.left = (pomo.mode === "work" ? 25 : 5) * 60; }
-        if (act === "reset") { pomo.left = (pomo.mode === "work" ? 25 : 5) * 60; pomo.running = false; clearInterval(pomo.timer); }
-        if (act === "toggle") {
-          pomo.running = !pomo.running;
-          clearInterval(pomo.timer);
-          if (pomo.running) pomo.timer = setInterval(() => {
-            pomo.left--;
-            if (pomo.left <= 0) {
-              clearInterval(pomo.timer); pomo.running = false;
-              toast("🍅 " + (pomo.mode === "work" ? t("pomoDone") : t("breakTime")));
-              pomo.mode = pomo.mode === "work" ? "break" : "work";
-              pomo.left = (pomo.mode === "work" ? 25 : 5) * 60;
-            }
-            pomoPaint();
-          }, 1000);
-        }
-        pomoPaint();
-      };
-    });
-    pomoPaint();
   }
 
   /* ---- voice explanation (TTS): queue + highlight + floating player ---- */
@@ -1683,7 +1632,7 @@
       ul{margin:4px 0 12px} .meta{color:#555;font-size:13px} .q{margin:10px 0}.a{color:#333}
       @media print{body{margin:14px}}</style></head><body>
       <h1>${esc(chTitle(c))}</h1>
-      <p class="meta">${esc(sName(s))} · ${s.code} · ${esc(c.code)} · Developed by Ahmed Amer and Ahmed Osman</p>
+      <p class="meta">${esc(sName(s))} · ${s.code} · ${esc(c.code)}</p>
       ${blocks.map(b => `<h2>${esc(b.h)}</h2><ul>${b.points.map(p => `<li>${rich(p)}</li>`).join("")}</ul>`).join("")}
       <h2>${t("important")}</h2>
       ${(c.important || []).map((q, i) => `<div class="q" dir="ltr"><b>Q${i + 1}. ${esc(q.q)}</b><div class="a">${rich(q.a)}</div></div>`).join("")}
@@ -1740,7 +1689,6 @@
               `<button class="menu-item" data-menu="${id}"><span aria-hidden="true">${icon}</span>${label}</button>`).join("")}
           </div>`).join("")}
         </nav>
-        <div class="side-menu-foot">${creditHTML()}</div>
       </aside>`;
     wrap.querySelector("#menuOverlay").onclick = closeMenu;
     wrap.querySelector("#menuClose").onclick = closeMenu;
@@ -1771,6 +1719,7 @@
     });
   }
   function gotoMenu(id) {
+    if (id !== "books") routePush({ v: "page", page: id });
     const scrollTo = sel => setTimeout(() => {
       const el = document.querySelector(sel);
       if (el) el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
@@ -1785,11 +1734,12 @@
     else if (id === "compare") renderComparisons();
     else if (id === "tools") renderTools();
     else if (id === "settings") renderSettings();
-    else if (id === "daily") { renderHome(); scrollTo(".daily-q-card"); }
-    else if (id === "studynow") { renderHome(); scrollTo(".study-now"); }
+    else if (id === "daily") { pageShell("tools", "❓ " + t("dailyQ"), "", dailyQuestionHTML()); bindFeatHome(); }
+    else if (id === "studynow") { pageShell("tools", "🧭 " + t("studyNow"), "", studyNowHTML() + nearestExamHTML()); bindFeatHome(); }
     if (!["daily", "studynow", "weekly", "exams"].includes(id)) window.scrollTo({ top: 0 });
   }
   function gotoPage(page) {
+    if (page !== "books") routePush({ v: "page", page: page });
     if (page === "books") renderHome();
     else if (page === "gpa") renderGPA();
     else if (page === "exams") renderSchedulePage();
@@ -2007,9 +1957,6 @@
         </span></div>
       <div class="setting-row"><span>🔊 ${t("sound")}</span>
         <button class="tool-btn setting-btn sound-toggle${prefs.sound ? " active" : ""}" id="soundToggle">${prefs.sound ? "✓" : "✕"}</button></div>
-      <div class="setting-row"><span>🔊 ${t("voiceSpeedSetting")}</span>
-        <span class="setting-btns">${VOICE_RATES.map(r =>
-          `<button class="tool-btn setting-btn${voice.rate === r ? " active" : ""}" data-voice-rate="${r}">${r}×</button>`).join("")}</span></div>
       <div class="setting-row"><span>🔔 ${t("notifyExam")}<small class="setting-note">${t("notifyNote")}</small></span>
         <button class="tool-btn setting-btn${prefs.notifyExam ? " active" : ""}" id="notifyToggle">${prefs.notifyExam ? "✓" : "✕"}</button></div>
       <div class="setting-row"><span>🌐 ${t("language")}</span>
@@ -2027,11 +1974,6 @@
       e.currentTarget.textContent = prefs.sound ? "✓" : "✕";
       playSound("correct");
     };
-    app.querySelectorAll("[data-voice-rate]").forEach(b => b.onclick = () => {
-      voice.rate = +b.dataset.voiceRate;
-      prefs.voiceRate = voice.rate; store.set("prefs", prefs);
-      renderSettings();
-    });
     document.getElementById("notifyToggle").onclick = async e => {
       if (!prefs.notifyExam) {
         if (!("Notification" in window)) { toast(t("notifyDenied")); return; }
@@ -2063,7 +2005,6 @@
         ["timed", "⏱", t("timed"), t("timedNote"), ""]
       ]],
       [t("toolsFocus"), [
-        ["pomo", "🍅", t("focusTimer"), t("focusNote"), ""],
         ["gpa", "🧮", t("gpaCalc"), t("gpaNote"), ""]
       ]]
     ];
@@ -2098,10 +2039,6 @@
       else if (id === "glossary") renderGlossary();
       else if (id === "compare") renderComparisons();
       else if (id === "gpa") renderGPA();
-      else if (id === "pomo") {
-        const body = openFeatModal(`<h3>🍅 ${t("focusTimer")}</h3><p class="quiz-meta">${t("focusNote")}</p>${pomodoroHTML()}`, "pomo-card");
-        bindPomodoro(body);
-      }
     });
     app.querySelectorAll("[data-pack-dl]").forEach(b => b.onclick = () => downloadAllSummaries(subjById(b.dataset.packDl)));
     app.querySelectorAll("[data-pack-open]").forEach(b => b.onclick = () => openBook(b.dataset.packOpen, null));
@@ -2255,7 +2192,7 @@
         (lectureHits.length ? `<h3 class="page-subtitle">📄 ${t("lectureResults")}</h3>` +
           lectureHits.map((h, i) => lectureHitHTML(h, i, q)).join("") : "") +
         (hits.length ? `<h3 class="page-subtitle">✦ ${t("summaryResults")}</h3>
-          <div class="btn-row"><button class="btn btn-soft feat-btn voice-btn" id="askVoice">🔊 ${t("listenAnswer")}</button></div>` +
+` +
           hits.map((h, i) => `<article class="ask-hit subj-${h.s.id}" dir="auto">
             <h4>${esc(h.title)}</h4>
             <p>${esc(h.text.slice(0, 420))}${h.text.length > 420 ? "…" : ""}</p>
@@ -2270,10 +2207,6 @@
         const h = hits[+b.dataset.askJump];
         openBook(h.s.id, h.c.id, h.panel, { panel: h.panel, idx: h.idx });
       });
-      const av = document.getElementById("askVoice");
-      if (av) av.onclick = () => speakItems(
-        hits.slice(0, 3).map((h, i) => ({ text: h.title + ". " + h.text, el: box.querySelectorAll(".ask-hit")[lectureHits.length + i] || null })),
-        t("askTitle"));
     };
     document.getElementById("askBtn").onclick = run;
     input.addEventListener("keydown", e => { if (e.key === "Enter") run(); });
@@ -2671,21 +2604,13 @@
     }
     const body = openFeatModal(`<h3>⏱ ${t("oneMinute")} — ${esc(chTitle(c))}</h3>
       <p class="quiz-meta">${t("oneMinuteNote")}</p>
-      <div class="panel-tools"><button class="tool-btn tts-btn voice-btn" data-voice-oneminute>🔊 ${t("listenSummary")}</button></div>
       <ol class="one-minute-list">${points.slice(0, 10).map(p => `<li>${rich(p)}</li>`).join("")}</ol>`, "one-minute-card");
-    body.querySelector("[data-voice-oneminute]").onclick = () => speakItems(
-      points.slice(0, 10).map((p, i) => ({ text: stripMd(p), el: body.querySelectorAll(".one-minute-list li")[i] || null })),
-      t("oneMinute") + " — " + chTitle(c));
   }
   function openTraps(s, c) {
     const traps = trapsFor(s, c).slice(0, 12);
     const body = openFeatModal(`<h3>🪤 ${t("traps")} — ${esc(chTitle(c))}</h3>
       <p class="quiz-meta">${t("trapNote")}</p>
-      <div class="panel-tools"><button class="tool-btn tts-btn voice-btn" data-voice-traps>🔊 ${t("listenTraps")}</button></div>
       <div class="trap-grid trap-grid-modal">${traps.map(x => trapCardHTML(x)).join("") || `<p class="empty-line">—</p>`}</div>`, "traps-card");
-    body.querySelector("[data-voice-traps]").onclick = () => speakItems(
-      traps.map((x, i) => ({ text: x.q + ". " + stripMd(x.answer || "") + ". " + stripMd(x.trap), el: body.querySelectorAll(".trap-card")[i] || null })),
-      t("listenTraps") + " — " + chTitle(c));
   }
 
   /* ---- SRS page ---- */
@@ -2862,5 +2787,33 @@
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
 
+  window.addEventListener("popstate", e => {
+    const st = e.state || { v: "home" };
+    restoring = true; curRoute = JSON.stringify(st);
+    try {
+      const stage = document.getElementById("bookStage");
+      if (st.v === "book" && subjById(st.sid)) {
+        if (stage && bookState && bookState.sid === st.sid) {
+          const s = subjById(st.sid);
+          setView(s, { view: st.view, cid: st.cid, panel: st.panel });
+          updateSpreadContent(s);
+        } else {
+          if (stage) stage.remove();
+          document.body.style.overflow = "";
+          openBook(st.sid, st.view === "chapter" ? st.cid : null, st.panel || null);
+          if (st.view === "midterm") { const s = subjById(st.sid); setView(s, { view: "midterm", cid: null }); updateSpreadContent(s); }
+        }
+      } else if (st.v === "page") {
+        if (stage) stage.remove();
+        document.body.style.overflow = ""; bookState = null;
+        gotoMenu(st.page);
+      } else {
+        if (stage) stage.remove();
+        document.body.style.overflow = "";
+        renderHome();
+      }
+    } finally { restoring = false; }
+  });
+  routeReplace({ v: "home" });
   renderHome();
 })();
