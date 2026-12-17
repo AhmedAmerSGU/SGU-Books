@@ -13,6 +13,8 @@
     set(k, v) { try { localStorage.setItem("sgu3:" + k, JSON.stringify(v)); } catch (e) {} }
   };
   let lang = store.get("lang", "ar");
+  if (lang !== "ar" && lang !== "en") lang = "ar";
+  let curView = { type: "home" };
   let done = store.get("done", {});
   let last = store.get("last", null);
   let scores = store.get("scores", {});   // sid -> [{pct,score,total,when,label}]
@@ -104,7 +106,7 @@
       page: "Page", flipHint: "Flip the page with your finger", subjectsLabel: "subjects", dragHint: "Drag right or left"
     }
   };
-  const t = k => T[lang][k];
+  const t = k => (T[lang] && T[lang][k]) || T.ar[k] || k;
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   // Bidi isolation: Latin terms inside Arabic sentences keep their correct
   // position/order (e.g. «أحمد محمد specials علي محمد»), never scrambled.
@@ -128,6 +130,22 @@
   const chTitle = c => lang === "ar" ? c.titleAr : c.titleEn;
   const sName = s => lang === "ar" ? s.nameAr : s.nameEn;
   const num = n => lang === "ar" ? String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]) : String(n);
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    document.title = lang === "ar" ? "شرح منهج الجامعة في سبعة أيام" : "University Syllabus in Seven Days";
+  }
+  function setLang(next) {
+    lang = next === "en" ? "en" : "ar";
+    store.set("lang", lang);
+    applyLang();
+    const drawer = document.getElementById("sideMenuWrap");
+    if (drawer) drawer.remove();
+    if (bookState) { renderBookStage(); return; }
+    if (curView.type === "page") { gotoMenu(curView.page); return; }
+    renderHome();
+  }
+  const toggleLang = () => setLang(lang === "ar" ? "en" : "ar");
   const creditHTML = () => `<div class="credit">Developed by <a href="${FB}" target="_blank" rel="noopener">Ahmed Amer</a> and <a href="${FB_OSMAN}" target="_blank" rel="noopener">Ahmed Osman</a></div>`;
 
   function icon(name) {
@@ -156,7 +174,7 @@
         <span class="uni-emblem" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 28c-6-5-14-7-24-7v50c10 0 18 2 24 7 6-5 14-7 24-7V21c-10 0-18 2-24 7z" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/><path d="M50 28v50" stroke="currentColor" stroke-width="6"/></svg></span>
         <span class="uni-brand-text"><b>${t("title1")}</b><small>${t("eyebrow")}</small></span>
       </div>
-      <div class="uni-topbar-end">${creditHTML()}${withLang ? `<button class="lang-btn" id="langBtn" aria-label="Language">🌐 ${t("langBtn")}</button>` : ""}</div>
+      <div class="uni-topbar-end">${creditHTML()}<button class="lang-btn" id="langBtn" aria-label="Language">🌐 ${t("langBtn")}</button></div>
     </div>`;
   }
 
@@ -182,9 +200,9 @@
   }
   function renderHome() {
     bookState = null;
+    curView = { type: "home" };
     routePush({ v: "home" });
-    document.documentElement.lang = lang;
-    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    applyLang();
     const total = totalCh(), dn = doneCount();
     const pct = total ? Math.round(dn / total * 100) : 0;
     const totalQ = DATA.subjects.reduce((a, x) => a + x.chapters.reduce((b, c) => b + c.quiz.length, 0), 0);
@@ -272,7 +290,7 @@
   }
 
   function bindHome() {
-    document.getElementById("langBtn").onclick = () => { lang = lang === "ar" ? "en" : "ar"; store.set("lang", lang); renderHome(); };
+    document.getElementById("langBtn").onclick = toggleLang;
     const cb = document.getElementById("continueBtn");
     if (cb) cb.onclick = () => openBook(last.sid, last.cid || null, last.panel || null);
     app.querySelectorAll("[data-open]").forEach(b => {
@@ -492,9 +510,11 @@
           <button class="toolbar-btn tb-font font-btn" id="tbFontMinus" title="${t("fontSize")}" aria-label="A-">A-</button>
           <button class="toolbar-btn tb-font font-btn" id="tbFontPlus" title="${t("fontSize")}" aria-label="A+">A+</button>
         </span>
+        <button class="toolbar-btn tb-lang" id="tbLang" aria-label="Language">🌐 ${t("langBtn")}</button>
         <button class="toolbar-btn tb-close book-close" id="bookClose" aria-label="${t("close")}">✕</button>
       </div>`;
     document.getElementById("bookClose").onclick = closeBook;
+    document.getElementById("tbLang").onclick = toggleLang;
     document.getElementById("tbPrev").onclick = () => goPrev(s);
     document.getElementById("tbNext").onclick = () => goNext(s);
     document.getElementById("tbContents").onclick = () => gotoContents(s);
@@ -947,13 +967,13 @@
       return `
       <section class="sum-block" data-jump-target="${esc(blockId)}" style="--d:${i * 0.06}s">
         <h4 dir="ltr"><span class="sum-num">${i + 1}</span>${esc(b.h)}</h4>
-        ${ab.h ? `<div class="sum-h-ar" dir="rtl">${esc(ab.h)}</div>` : ""}
+        ${lang === "ar" && ab.h ? `<div class="sum-h-ar" dir="rtl">${esc(ab.h)}</div>` : ""}
         <ul class="sum-pairs">${b.points.map((p, pi) => {
           const pointId = `point:${s.id}:${c.id}:${i}:${pi}`;
           const arP = ab.points[pi] || "";
           return `<li class="sum-point" data-jump-target="${esc(pointId)}">
             <div class="sum-en" dir="ltr">${rich(p)}</div>
-            ${arP ? `<div class="sum-ar" dir="rtl">${rich(arP)}</div>` : ""}
+            ${lang === "ar" && arP ? `<div class="sum-ar" dir="rtl">${rich(arP)}</div>` : ""}
           </li>`;
         }).join("")}</ul>
       </section>`;
@@ -969,7 +989,7 @@
         <div class="imp-tools">
           <button class="copy-btn" data-copy="${esc(q.q + "\n" + t("answer") + ": " + q.a)}" title="${t("copyQ")}">⧉ ${t("copyQ")}</button>
         </div>
-        <div class="imp-ans"><b>${t("answer")}:</b> ${rich(q.a)}${q.ar ? `<div class="imp-ar" dir="rtl" lang="ar">${rich(q.ar)}</div>` : ""}</div>
+        <div class="imp-ans"><b>${t("answer")}:</b> ${rich(q.a)}${lang === "ar" && q.ar ? `<div class="imp-ar" dir="rtl" lang="ar">${rich(q.ar)}</div>` : ""}</div>
       </details>`;
     }).join("")}</div>`;
   }
@@ -1712,6 +1732,8 @@
   function bindMenuBtn() {
     const b = document.getElementById("menuBtn");
     if (b) b.onclick = openMenu;
+    const lb = document.getElementById("langBtn");
+    if (lb) lb.onclick = toggleLang;
     // hero CTA + home action cards still use data-page
     app.querySelectorAll("[data-page]").forEach(el => {
       if (el._pageBound) return; el._pageBound = true;
@@ -1719,6 +1741,7 @@
     });
   }
   function gotoMenu(id) {
+    curView = id === "books" ? { type: "home" } : { type: "page", page: id };
     if (id !== "books") routePush({ v: "page", page: id });
     const scrollTo = sel => setTimeout(() => {
       const el = document.querySelector(sel);
@@ -1739,6 +1762,7 @@
     if (!["daily", "studynow", "weekly", "exams"].includes(id)) window.scrollTo({ top: 0 });
   }
   function gotoPage(page) {
+    curView = page === "books" ? { type: "home" } : { type: "page", page: page };
     if (page !== "books") routePush({ v: "page", page: page });
     if (page === "books") renderHome();
     else if (page === "gpa") renderGPA();
@@ -1761,9 +1785,8 @@
   }
   function pageShell(active, title, note, bodyHTML) {
     stopTTS();
-    document.documentElement.lang = lang;
-    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-    app.innerHTML = `${topbarHTML(false)}<section class="feat-page page-view page-${active}">
+    applyLang();
+    app.innerHTML = `${topbarHTML(true)}<section class="feat-page page-view page-${active}">
       <header class="page-head"><h2 class="page-title">${title}</h2><p class="page-note">${note}</p></header>
       <div class="page-body">${bodyHTML}</div>
       <footer>${creditHTML()}</footer></section>`;
@@ -1986,7 +2009,7 @@
       e.currentTarget.textContent = prefs.notifyExam ? "✓" : "✕";
       maybeNotifyExam();
     };
-    document.getElementById("setLangBtn").onclick = () => { lang = lang === "ar" ? "en" : "ar"; store.set("lang", lang); renderSettings(); };
+    document.getElementById("setLangBtn").onclick = toggleLang;
   }
 
   /* ---- tools page ---- */
