@@ -480,7 +480,10 @@
       playSound("flip");
       book.classList.remove("book-closed-wait");
       stage.classList.add("book-opened");
+      // v9.5: cover swings away and disappears while the book
+      // content rises up from below into place (Ahmed 22:44).
       book.classList.add("opening");
+      cover.classList.remove("cover-ready", "cover-returning");
       if (fromAngle != null) {
         cover.classList.remove("cover-dragging");
         cover.style.transition = "transform .8s cubic-bezier(.3,.65,.35,1), opacity .8s";
@@ -494,7 +497,7 @@
       for (let i = 0; i < 6; i++) {
         const leaf = document.createElement("div");
         leaf.className = "riffle-leaf " + dirClass("next");
-        leaf.style.animationDelay = (300 + i * 60) + "ms";
+        leaf.style.animationDelay = (220 + i * 55) + "ms";
         leaf.setAttribute("aria-hidden", "true");
         book.appendChild(leaf); leaves.push(leaf);
       }
@@ -503,7 +506,7 @@
         book.classList.remove("opening");
         book.classList.add("book-settled");
         flipBusy = false;
-      }, 1550);
+      }, 1050);
     }
     let cdrag = null, coverW = 0, coverRaf = 0;
     cover.addEventListener("pointerdown", e => {
@@ -588,6 +591,7 @@
     function doOpen(fromAngle) {
       if (opened) return; opened = true;
       playSound("flip");
+      cover.classList.remove("cover-ready", "cover-returning");
       stage.classList.remove("cover-closed");
       stage.classList.add("book-opened");
       if (fromAngle != null) {
@@ -598,7 +602,7 @@
       } else cover.classList.add("cover-opening");
       setView(s, { view: "contents", cid: null });
       updateSpreadContent(s);
-      later(() => cover.remove(), 1450);
+      later(() => cover.remove(), 1050);
     }
     let cdrag = null, coverW = 0, coverRaf = 0;
     cover.addEventListener("pointerdown", e => {
@@ -708,6 +712,9 @@
       : target.view === "midterm" ? s.chapters.length + 2
       : s.chapters.findIndex(c => c.id === target.cid) + 2;
     if (to === from || to < -1) return;
+    // v9.5 (Ahmed): flipping back to the cover closes the book too —
+    // cover shuts, book descends, home appears. Same as tapping X.
+    if (target.view === "cover") { closeBook(); return; }
     const dir = to > from ? "next" : "prev";
     if (!mode) mode = Math.abs(to - from) > 1 ? "riffle" : "flip";
     if (reduced || mode === "instant") { setView(s, target); updateSpreadContent(s); return; }
@@ -832,6 +839,11 @@
       if (complete) {
         const i = pageIndex(s);
         const target = targetForIndex(s, d.dir === "next" ? i + 1 : i - 1);
+        if (target.view === "cover") {
+          // v9.5: dragged back to the cover -> close, descend, home.
+          later(() => { leaf.remove(); flipBusy = false; closeBook(); }, Math.round(dur * 0.6));
+          return;
+        }
         later(() => { setView(s, target); updateSpreadContent(s); }, Math.round(dur * 0.55));
         later(() => { leaf.remove(); flipBusy = false; }, dur + 40);
       } else {
