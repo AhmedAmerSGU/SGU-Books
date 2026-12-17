@@ -141,11 +141,20 @@
     applyLang();
     const drawer = document.getElementById("sideMenuWrap");
     if (drawer) drawer.remove();
-    if (bookState) { renderBookStage(); return; }
+    if (bookState && document.getElementById("bookStage")) { renderBookStage(); return; }
+    if (bookState) bookState = null;
     if (curView.type === "page") { gotoMenu(curView.page); return; }
     renderHome();
   }
   const toggleLang = () => setLang(lang === "ar" ? "en" : "ar");
+  // ONE delegated handler for every language button (topbar, book toolbar,
+  // settings). Survives every re-render; no per-button binding to lose.
+  document.addEventListener("click", e => {
+    const setBtn = e.target.closest("[data-lang-set]");
+    if (setBtn) { e.preventDefault(); setLang(setBtn.dataset.langSet); return; }
+    const btn = e.target.closest("[data-lang-toggle]");
+    if (btn) { e.preventDefault(); toggleLang(); }
+  });
   const creditHTML = () => `<div class="credit">Developed by <a href="${FB}" target="_blank" rel="noopener">Ahmed Amer</a> and <a href="${FB_OSMAN}" target="_blank" rel="noopener">Ahmed Osman</a></div>`;
 
   function icon(name) {
@@ -174,7 +183,7 @@
         <span class="uni-emblem" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M50 28c-6-5-14-7-24-7v50c10 0 18 2 24 7 6-5 14-7 24-7V21c-10 0-18 2-24 7z" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/><path d="M50 28v50" stroke="currentColor" stroke-width="6"/></svg></span>
         <span class="uni-brand-text"><b>${t("title1")}</b><small>${t("eyebrow")}</small></span>
       </div>
-      <div class="uni-topbar-end">${creditHTML()}<button class="lang-btn" id="langBtn" aria-label="Language">🌐 ${t("langBtn")}</button></div>
+      <div class="uni-topbar-end">${creditHTML()}<button type="button" class="lang-btn" id="langBtn" data-lang-toggle aria-label="Language">🌐 ${t("langBtn")}</button></div>
     </div>`;
   }
 
@@ -290,7 +299,6 @@
   }
 
   function bindHome() {
-    document.getElementById("langBtn").onclick = toggleLang;
     const cb = document.getElementById("continueBtn");
     if (cb) cb.onclick = () => openBook(last.sid, last.cid || null, last.panel || null);
     app.querySelectorAll("[data-open]").forEach(b => {
@@ -420,7 +428,7 @@
       flipBusy = false;
       stage.removeEventListener("click", skip, true);
     };
-    const skip = e => { e.preventDefault(); e.stopPropagation(); finish(); };
+    const skip = e => { if (e.target.closest("[data-lang-toggle],[data-lang-set]")) return; e.preventDefault(); e.stopPropagation(); finish(); };
     stage.addEventListener("click", skip, true);
     later(finish, 1750);
   }
@@ -504,11 +512,10 @@
           <button class="toolbar-btn tb-font font-btn" id="tbFontMinus" title="${t("fontSize")}" aria-label="A-">A-</button>
           <button class="toolbar-btn tb-font font-btn" id="tbFontPlus" title="${t("fontSize")}" aria-label="A+">A+</button>
         </span>
-        <button class="toolbar-btn tb-lang" id="tbLang" aria-label="Language">🌐 ${t("langBtn")}</button>
+        <button type="button" class="toolbar-btn tb-lang" id="tbLang" data-lang-toggle aria-label="Language">🌐 ${t("langBtn")}</button>
         <button class="toolbar-btn tb-close book-close" id="bookClose" aria-label="${t("close")}">✕</button>
       </div>`;
     document.getElementById("bookClose").onclick = closeBook;
-    document.getElementById("tbLang").onclick = toggleLang;
     document.getElementById("tbPrev").onclick = () => goPrev(s);
     document.getElementById("tbNext").onclick = () => goNext(s);
     document.getElementById("tbContents").onclick = () => gotoContents(s);
@@ -633,7 +640,7 @@
         ((lang === "ar" ? d.vx > 0 : d.vx < 0) === (d.dir === "next"));
       const complete = d.canGo && (d.p > 0.32 || flick);
       // swallow the click that follows a real drag so chips/edges don't fire
-      const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); };
+      const swallow = ev => { if (ev.target.closest("[data-lang-toggle],[data-lang-set]")) return; ev.preventDefault(); ev.stopPropagation(); };
       stage.addEventListener("click", swallow, true);
       setTimeout(() => stage.removeEventListener("click", swallow, true), 350);
       endDrag(d, complete);
@@ -1712,8 +1719,6 @@
   function bindMenuBtn() {
     const b = document.getElementById("menuBtn");
     if (b) b.onclick = openMenu;
-    const lb = document.getElementById("langBtn");
-    if (lb) lb.onclick = toggleLang;
     // hero CTA + home action cards still use data-page
     app.querySelectorAll("[data-page]").forEach(el => {
       if (el._pageBound) return; el._pageBound = true;
@@ -1963,7 +1968,10 @@
       <div class="setting-row"><span>🔔 ${t("notifyExam")}<small class="setting-note">${t("notifyNote")}</small></span>
         <button class="tool-btn setting-btn${prefs.notifyExam ? " active" : ""}" id="notifyToggle">${prefs.notifyExam ? "✓" : "✕"}</button></div>
       <div class="setting-row"><span>🌐 ${t("language")}</span>
-        <button class="tool-btn setting-btn" id="setLangBtn">${t("langBtn")}</button></div>
+        <span class="setting-btns">
+          <button type="button" class="tool-btn setting-btn${lang === "ar" ? " active" : ""}" id="setLangAr" data-lang-set="ar">العربية</button>
+          <button type="button" class="tool-btn setting-btn${lang === "en" ? " active" : ""}" id="setLangEn" data-lang-set="en">English</button>
+        </span></div>
     </div>`;
     pageShell("settings", "⚙ " + t("settings"), t("settingsNote"), body);
     app.querySelectorAll("[data-theme]").forEach(b => b.onclick = () => {
@@ -1989,7 +1997,6 @@
       e.currentTarget.textContent = prefs.notifyExam ? "✓" : "✕";
       maybeNotifyExam();
     };
-    document.getElementById("setLangBtn").onclick = toggleLang;
   }
 
   /* ---- tools page ---- */
