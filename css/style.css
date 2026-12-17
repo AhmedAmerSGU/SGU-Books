@@ -2124,3 +2124,70 @@ body::before,body::after{display:none}
   linear-gradient(155deg,var(--g1),var(--g2) 55%,var(--cd))}
 .opening-title,.book .cover-center .b-name{text-shadow:0 1px 0 rgba(255,248,231,.35),0 3px 10px rgba(0,0,0,.55)}
 .book .code,.closed-book .code{color:#e8cf8f;letter-spacing:.3em}
+
+/* ===== v9.0 BOOK OBJECT: smaller book on dark surface, manual drag =====
+   Opened book no longer fills the screen: it sits centered on the dark
+   stage like a real book on a table — leather board edges all around,
+   thick page stacks, soft valley at the spine (no divider line). */
+.book-stage{justify-content:center!important;padding:18px 12px 14px!important;gap:14px!important;
+  perspective:1600px}
+.open-book{flex:none!important;width:min(92vw,760px)!important;height:min(76dvh,820px);
+  margin:0 auto!important;border-radius:16px;
+  border:11px solid var(--cd);
+  outline:2px solid rgba(201,162,39,.5);outline-offset:-7px;
+  box-shadow:0 60px 90px -30px rgba(0,0,0,.85),0 24px 36px -18px rgba(0,0,0,.7),
+    inset 0 0 0 2px rgba(201,162,39,.35);
+  background:linear-gradient(90deg,var(--cd),var(--g1) 50%,var(--cd))}
+.open-book .page{border-radius:4px!important}
+/* page-block edges top & bottom (the book's fore-edge thickness) */
+.open-book::before,.open-book::after{content:"";position:absolute;left:14px;right:14px;height:7px;
+  z-index:6;pointer-events:none;
+  background:repeating-linear-gradient(180deg,#fffdf4 0 1.5px,#d8c69c 1.5px 2.5px,#f4ead2 2.5px 4px)}
+.open-book::before{top:0;border-radius:0 0 4px 4px;box-shadow:0 3px 5px rgba(60,40,10,.35)}
+.open-book::after{bottom:0;border-radius:4px 4px 0 0;box-shadow:0 -3px 5px rgba(60,40,10,.35)}
+/* thicker side stacks, inside the boards */
+.page-stack{top:5px;bottom:5px}
+.stack-left{left:2px}.stack-right{right:2px}
+/* softer, narrower valley — no split-screen divider */
+.spine-shade{width:76px;
+  background:linear-gradient(90deg,transparent,rgba(90,62,20,.07) 32%,rgba(70,45,10,.17) 50%,rgba(90,62,20,.07) 68%,transparent)}
+/* content fits the smaller book; toolbar below it, not overlaying */
+.open-book .page-scroll{padding:30px 44px 34px}
+.book-toolbar{position:relative!important;bottom:auto!important;inset-inline:auto!important;
+  margin:0 auto!important;width:max-content;max-width:96vw;flex:none}
+.flip-clone{padding:30px 44px 24px}
+@media (max-width:820px){
+  .open-book{width:min(96vw,760px)!important;height:min(74dvh,820px);border-width:8px}
+  .open-book .page-scroll{padding:24px 38px 28px;font-size:14px}
+  .flip-clone{padding:24px 38px 20px}
+}
+@media (max-width:520px){
+  .book-stage{padding:10px 6px 10px!important;gap:10px!important}
+  .open-book{width:97vw!important;height:min(72dvh,820px);border-width:7px;border-radius:12px}
+  .open-book .page-scroll{padding:20px 34px 24px;font-size:12.5px}
+  .flip-clone{padding:20px 34px 18px}
+}
+/* slower, gentler turns */
+.flip-dir-next,.flip-dir-prev{animation-duration:.9s!important}
+.riffle-leaf{animation-duration:.82s!important}
+.opening-cover{animation-duration:1.25s!important}
+/* closed cover: matches the open book's height, drag it by hand */
+.closed-book{width:min(380px,88vw);height:min(76dvh,820px);
+  transform:translate(-50%,-50%);touch-action:pan-y;cursor:grab;
+  transform-origin:100% 50%}
+[dir="ltr"] .closed-book{transform-origin:0 50%}
+.closed-book.cover-ready{animation:none;transform:translate(-50%,-50%)}
+.closed-book.cover-dragging{animation:none;cursor:grabbing}
+.closed-book.cover-opening{animation-duration:1.4s}
+@keyframes closedRise{
+  0%{opacity:0;transform:translate(-50%,42dvh) scale(.72) rotateY(-38deg) rotateX(14deg)}
+  60%{opacity:1;transform:translate(-50%,-54%) scale(1.02) rotateY(7deg) rotateX(-2deg)}
+  100%{opacity:1;transform:translate(-50%,-50%) scale(1) rotateY(0) rotateX(0)}}
+@keyframes coverOpen{0%{transform:translate(-50%,-50%) rotateY(0);opacity:1}80%{opacity:1}
+  100%{transform:translate(-50%,-50%) rotateY(172deg);opacity:0}}
+@keyframes coverOpenLtr{0%{transform:translate(-50%,-50%) rotateY(0);opacity:1}80%{opacity:1}
+  100%{transform:translate(-50%,-50%) rotateY(-172deg);opacity:0}}
+.closed-pages{inset-inline-end:-13px;width:13px}
+@media (prefers-reduced-motion:reduce){.closed-book{transform:translate(-50%,-50%)}}
+/* v9.0 tidy: navigation toolbar back on TOP, above the book */
+.book-toolbar{order:-1}
