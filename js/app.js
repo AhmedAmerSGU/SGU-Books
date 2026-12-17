@@ -428,47 +428,54 @@
       document.body.style.overflow = "hidden";
     }
     renderBookStage();
-    if (!reduced) openingSequence(s);
+    if (!reduced && !chapterId && !panel && !jump) openingSequence(s);
   }
 
-  // Opening: book rises toward the viewer, cover opens, pages riffle
-  // again and again (~1.6s), then it settles open on the spread.
+  // Opening v8.9: CLOSED leather book rises slowly from below in 3D
+  // (~2.4s), stays shut, and only opens when Ahmed taps the cover:
+  // cover turns around the spine, pages riffle, options page appears.
   function openingSequence(s) {
     const stage = document.getElementById("bookStage");
     const book = stage && stage.querySelector(".open-book");
     if (!book) return;
     flipBusy = true;
-    book.classList.add("book-forward", "opening");
-    const cover = document.createElement("div");
-    cover.className = "opening-cover subj-" + s.id;
-    cover.setAttribute("aria-hidden", "true");
+    book.classList.add("book-closed-wait");
+    const cover = document.createElement("button");
+    cover.type = "button";
+    cover.className = "closed-book subj-" + s.id;
+    cover.setAttribute("aria-label", lang === "ar" ? "افتح الكتاب" : "Open the book");
     cover.innerHTML = `
-      ${coverDecoHTML()}
+      <span class="closed-spine" aria-hidden="true"></span>
+      <span class="closed-pages" aria-hidden="true"></span>
       <span class="cover-frame">
         <span class="code">${s.code}</span>
         <span class="b-icon">${icon(s.icon)}</span>
         <span class="opening-title">${esc(sName(s))}</span>
+        <span class="closed-hint">${lang === "ar" ? "دوس على الغلاف عشان تفتح الكتاب" : "Tap the cover to open the book"}</span>
       </span>`;
-    book.appendChild(cover);
-    const leaves = [];
-    for (let i = 0; i < 14; i++) {
-      const leaf = document.createElement("div");
-      leaf.className = "riffle-leaf " + dirClass("next");
-      leaf.style.animationDelay = (400 + i * 82) + "ms";
-      leaf.setAttribute("aria-hidden", "true");
-      book.appendChild(leaf); leaves.push(leaf);
-    }
-    const finish = () => {
-      clearFlipTimers();
-      cover.remove(); leaves.forEach(l => l.remove());
-      book.classList.remove("opening", "book-forward");
-      book.classList.add("book-settled");
-      flipBusy = false;
-      stage.removeEventListener("click", skip, true);
+    stage.appendChild(cover);
+    let opened = false;
+    cover.onclick = () => {
+      if (opened) return; opened = true;
+      playSound("flip");
+      cover.classList.add("cover-opening");
+      book.classList.remove("book-closed-wait");
+      book.classList.add("opening");
+      const leaves = [];
+      for (let i = 0; i < 12; i++) {
+        const leaf = document.createElement("div");
+        leaf.className = "riffle-leaf " + dirClass("next");
+        leaf.style.animationDelay = (260 + i * 78) + "ms";
+        leaf.setAttribute("aria-hidden", "true");
+        book.appendChild(leaf); leaves.push(leaf);
+      }
+      later(() => {
+        cover.remove(); leaves.forEach(l => l.remove());
+        book.classList.remove("opening");
+        book.classList.add("book-settled");
+        flipBusy = false;
+      }, 1500);
     };
-    const skip = e => { if (e.target.closest("[data-lang-toggle],[data-lang-set]")) return; e.preventDefault(); e.stopPropagation(); finish(); };
-    stage.addEventListener("click", skip, true);
-    later(finish, 1950);
   }
 
   function closeBook() {
@@ -738,7 +745,6 @@
         <span class="ch-code">${s.code}</span>
         <h1 class="subj-menu-title">${esc(sName(s))}</h1>
         <p class="subj-sub">${esc(lang === "ar" ? s.subtitleAr : s.subtitleEn)}</p>
-        ${examCountdownHTML(s)}
         <div class="subj-blocks">
           ${block(1, "subjLecturesBtn", "📖", lang === "ar" ? "محتوى الكتاب" : "Book contents", (lang === "ar" ? "المحاضرات" : "Lectures") + " · " + s.chapters.length + " " + t("chapters"))}
           ${block(2, "subjExamBtn", "📝", t("subjExam"), t("subjExamSub") + " · 60")}
@@ -1509,14 +1515,6 @@
     store.set("srs", srs);
   }
   const srsDue = () => Object.values(srs).filter(x => x.due <= todayKey());
-
-  /* ---- countdown (inside book) ---- */
-  function examCountdownHTML(s) {
-    const d = EXAM_DATES[s.id]; if (!d) return "";
-    const days = Math.round((new Date(d + "T00:00:00") - new Date(todayKey() + "T00:00:00")) / 86400000);
-    const label = days > 0 ? `⏳ ${num(days)} ${t("daysLeft")}` : days === 0 ? "⏳ " + t("examToday") : "⏳ " + t("examPassed");
-    return `<div class="exam-countdown"><b>${label}</b><small>${s.code} · ${d} · ${t("examAt")} · ${t("proposedSchedule")}</small></div>`;
-  }
 
   /* ---- voice explanation (TTS): queue + highlight + floating player ---- */
   const voice = { items: [], idx: 0, playing: false, paused: false, rate: prefs.voiceRate || 1, gen: 0, label: "" };
