@@ -1,6 +1,6 @@
 // Service worker — caches the app shell only (HTML/CSS/JS/data).
 // PDFs are NOT cached; they always load from the network.
-const CACHE = "sgu-books-shell-v83";
+const CACHE = "sgu-books-shell-v84";
 const SHELL = [
   "./",
   "./index.html",
@@ -41,8 +41,9 @@ self.addEventListener("fetch", event => {
         }
         return res;
       }).catch(() => cached);
-      // Shell: cache-first for instant open, refresh in background.
-      return cached || network;
+      // Shell: network-first so updates/language fixes land immediately;
+      // cache is only the offline fallback.
+      return network.then(res => res || cached).catch(() => cached);
     })
   );
 });
