@@ -2054,3 +2054,73 @@ code{unicode-bidi:isolate}
   font-weight:1000;color:#fff;background:linear-gradient(130deg,var(--g1),var(--g2))}
 .toc-item{border-radius:0;border:none;border-bottom:1.5px solid rgba(138,109,47,.3);background:transparent;box-shadow:none}
 .toc-item:hover{transform:none;background:rgba(245,197,24,.12)}
+
+/* ===== v8.9 REAL BOOK: leather, paper, wood — no neon, no blue ===== */
+*{-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid #b8860b;outline-offset:2px}
+::selection{background:#8a6d2f;color:#fff8e7}
+:root{--ink:#2b2118;--ink-2:#4a3a28;--muted:#7a6a55;--bg:#f3ead9;
+  --surface:#fdf8ec;--surface-2:#f7eed8;--surface-3:#efe2c8;
+  --line:rgba(122,90,40,.22);--shadow:0 18px 40px -18px rgba(60,40,10,.45);
+  --grad-brand:linear-gradient(120deg,#5c3d1e,#8a6d2f 55%,#b8860b);
+  --g1:#5c3d1e;--g2:#8a6d2f;--g3:#c9a227;--c:#7a5a24;--cd:#3d2812;--glow:rgba(138,109,47,.45)}
+/* muted leather subject covers */
+.subj-cs304{--g1:#5e2129;--g2:#7a2e35;--g3:#a15c48;--c:#7a2e35;--cd:#3d1418;--glow:rgba(122,46,53,.45)}
+.subj-cs303{--g1:#274e3d;--g2:#35624c;--g3:#7d9b6a;--c:#35624c;--cd:#16301f;--glow:rgba(53,98,76,.45)}
+.subj-cs302{--g1:#26354d;--g2:#35496b;--g3:#7d8aa5;--c:#35496b;--cd:#141f30;--glow:rgba(53,73,107,.45)}
+.subj-cs301{--g1:#4a3520;--g2:#6b4a2a;--g3:#a67c44;--c:#6b4a2a;--cd:#2c1e10;--glow:rgba(107,74,42,.45)}
+.subj-it312{--g1:#7a4a16;--g2:#9c621f;--g3:#c9973f;--c:#9c621f;--cd:#4a2c0a;--glow:rgba(156,98,31,.45)}
+.subj-cs412{--g1:#3d2b4f;--g2:#52406b;--g3:#8a7aa5;--c:#52406b;--cd:#241833;--glow:rgba(82,64,107,.45)}
+body{background:linear-gradient(180deg,#f7f0dd,#efe3cb)}
+body::before,body::after{display:none}
+.hero{background:radial-gradient(900px 480px at 85% -10%,rgba(201,162,39,.28),transparent 60%),linear-gradient(150deg,#241a10,#3d2812 55%,#5c3d1e);animation:none}
+.book-stage{background:radial-gradient(1000px 560px at 50% -10%,rgba(201,162,39,.20),transparent 60%),linear-gradient(165deg,#1d140c,#2e2013 55%,#3d2812);animation:stageIn .45s var(--ease) both}
+/* cream ruled paper pages */
+.page{background:repeating-linear-gradient(180deg,transparent 0 31px,rgba(138,109,47,.13) 31px 32px),linear-gradient(100deg,#fdf8ec,#f8efdb)}
+.flip-face,.riffle-leaf{background:repeating-linear-gradient(180deg,transparent 0 31px,rgba(138,109,47,.12) 31px 32px),linear-gradient(105deg,#fdf8ec 55%,#f1e4c6)}
+.book-toolbar{background:rgba(46,32,19,.88);border-color:rgba(201,162,39,.45)}
+.toolbar-btn{background:rgba(253,248,236,.10);border-color:rgba(201,162,39,.4)}
+.tb-close{background:linear-gradient(130deg,#7a2e35,#5e2129)}
+.page-num{color:#e8cf8f}
+.chip-num,.subj-block-num,.toc-num{background:linear-gradient(140deg,#6b4a2a,#8a6d2f);color:#fff8e7;border:1.5px solid #c9a227}
+.subj-block:hover,.ch-actions .chip:hover,.toc-item:hover{background:rgba(201,162,39,.14)}
+/* home book covers: leather with gold frame */
+.book .book-cover{background:radial-gradient(120% 70% at 85% -8%,rgba(255,248,231,.20),transparent 52%),linear-gradient(155deg,var(--g1),var(--g2) 55%,var(--cd));box-shadow:inset 0 0 0 2px rgba(201,162,39,.35),inset 14px 0 22px -12px rgba(0,0,0,.65),0 24px 34px -18px rgba(40,26,8,.6)}
+/* ---- CLOSED BOOK: rises slowly, waits for tap on the cover ---- */
+.open-book.book-closed-wait{opacity:0;pointer-events:none}
+.closed-book{position:absolute;z-index:20;top:50%;left:50%;width:min(430px,86vw);height:min(600px,72dvh);
+  transform:translate(-50%,-54%);border-radius:10px 22px 22px 10px;color:#fff8e7;cursor:pointer;
+  background:radial-gradient(120% 70% at 85% -8%,rgba(255,248,231,.22),transparent 52%),linear-gradient(155deg,var(--g1),var(--g2) 55%,var(--cd));
+  box-shadow:inset 0 0 0 2px rgba(201,162,39,.45),inset 26px 0 34px -18px rgba(0,0,0,.75),0 50px 70px -24px rgba(0,0,0,.75);
+  animation:closedRise 2.4s cubic-bezier(.22,.75,.3,1) both;transform-style:preserve-3d}
+[dir="ltr"] .closed-book{border-radius:22px 10px 10px 22px;box-shadow:inset 0 0 0 2px rgba(201,162,39,.45),inset -26px 0 34px -18px rgba(0,0,0,.75),0 50px 70px -24px rgba(0,0,0,.75)}
+@keyframes closedRise{
+  0%{opacity:0;transform:translate(-50%,42dvh) scale(.72) rotateY(-38deg) rotateX(14deg)}
+  60%{opacity:1;transform:translate(-50%,-58%) scale(1.02) rotateY(7deg) rotateX(-2deg)}
+  100%{opacity:1;transform:translate(-50%,-54%) scale(1) rotateY(0) rotateX(0)}}
+.closed-spine{position:absolute;top:0;bottom:0;inset-inline-start:16px;width:3px;background:linear-gradient(180deg,transparent,rgba(201,162,39,.8),transparent)}
+.closed-pages{position:absolute;top:6px;bottom:6px;inset-inline-end:-9px;width:9px;border-radius:0 4px 4px 0;
+  background:repeating-linear-gradient(90deg,#fffdf4 0 1.5px,#d8c69c 1.5px 2.5px,#f4ead2 2.5px 4px)}
+.closed-book .cover-frame{position:absolute;inset:26px;border:2px solid rgba(201,162,39,.65);border-radius:8px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
+.closed-book .b-icon{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;
+  background:rgba(255,248,231,.10);border:2px solid rgba(201,162,39,.7)}
+.closed-book .b-icon svg{width:58px;height:58px}
+.closed-hint{font-weight:900;color:#e8cf8f;animation:hintPulse 1.8s ease-in-out infinite}
+@keyframes hintPulse{0%,100%{opacity:.55}50%{opacity:1}}
+.closed-book.cover-opening{animation:coverOpen 1.05s cubic-bezier(.3,.65,.35,1) both;pointer-events:none}
+@keyframes coverOpen{0%{transform:translate(-50%,-54%) rotateY(0);opacity:1}75%{opacity:1}
+  100%{transform:translate(-118%,-54%) rotateY(168deg);opacity:0}}
+[dir="ltr"] .closed-book.cover-opening{animation-name:coverOpenLtr}
+@keyframes coverOpenLtr{0%{transform:translate(-50%,-54%) rotateY(0);opacity:1}75%{opacity:1}
+  100%{transform:translate(18%,-54%) rotateY(-168deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.closed-book{animation:none}.closed-hint{animation:none}}
+
+/* v8.9 polish: leather grain + embossed gold titles */
+.book .book-cover,.closed-book{background-image:
+  repeating-radial-gradient(circle at 18% 22%,rgba(255,248,231,.05) 0 1px,transparent 1px 4px),
+  repeating-radial-gradient(circle at 72% 68%,rgba(0,0,0,.10) 0 1px,transparent 1px 5px),
+  radial-gradient(120% 70% at 85% -8%,rgba(255,248,231,.20),transparent 52%),
+  linear-gradient(155deg,var(--g1),var(--g2) 55%,var(--cd))}
+.opening-title,.book .cover-center .b-name{text-shadow:0 1px 0 rgba(255,248,231,.35),0 3px 10px rgba(0,0,0,.55)}
+.book .code,.closed-book .code{color:#e8cf8f;letter-spacing:.3em}
