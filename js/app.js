@@ -451,10 +451,10 @@
       </span>`;
     book.appendChild(cover);
     const leaves = [];
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 14; i++) {
       const leaf = document.createElement("div");
       leaf.className = "riffle-leaf " + dirClass("next");
-      leaf.style.animationDelay = (420 + i * 95) + "ms";
+      leaf.style.animationDelay = (400 + i * 82) + "ms";
       leaf.setAttribute("aria-hidden", "true");
       book.appendChild(leaf); leaves.push(leaf);
     }
@@ -468,7 +468,7 @@
     };
     const skip = e => { if (e.target.closest("[data-lang-toggle],[data-lang-set]")) return; e.preventDefault(); e.stopPropagation(); finish(); };
     stage.addEventListener("click", skip, true);
-    later(finish, 1750);
+    later(finish, 1950);
   }
 
   function closeBook() {
@@ -515,10 +515,12 @@
       const leaf = document.createElement("div");
       leaf.className = "flip-leaf " + dirClass(dir);
       leaf.setAttribute("aria-hidden", "true");
-      leaf.innerHTML = '<div class="flip-face flip-front"></div><div class="flip-face flip-back"></div>';
+      const leaving = document.getElementById(dir === "next" ? "pageEnd" : "pageStart");
+      leaf.innerHTML = '<div class="flip-face flip-front"><div class="flip-clone"></div></div><div class="flip-face flip-back"></div>';
+      if (leaving) leaf.querySelector(".flip-clone").innerHTML = leaving.innerHTML;
       book.appendChild(leaf);
-      later(() => { setView(s, target); updateSpreadContent(s); }, 275);
-      later(() => { leaf.remove(); flipBusy = false; }, 550);
+      later(() => { setView(s, target); updateSpreadContent(s); }, 360);
+      later(() => { leaf.remove(); flipBusy = false; }, 730);
     }
   }
   function goNext(s) { const i = pageIndex(s); if (i < pageCount(s) - 1) navigate(s, targetForIndex(s, i + 1), "flip"); }
@@ -535,8 +537,10 @@
     stage.innerHTML = `
       <div class="open-book spread subj-${s.id}">
         <div class="page page-start"><div class="page-scroll page-scroll-start" id="pageStart"></div></div>
-        <div class="spine-line" aria-hidden="true"></div>
         <div class="page page-end"><div class="page-scroll page-scroll-end" id="pageEnd"></div></div>
+        <div class="page-stack stack-left" aria-hidden="true"></div>
+        <div class="page-stack stack-right" aria-hidden="true"></div>
+        <div class="spine-shade" aria-hidden="true"></div>
         <button class="edge-zone edge-prev" id="edgePrev" aria-label="${t("prev")}"><span class="page-corner corner-prev" aria-hidden="true"></span></button>
         <button class="edge-zone edge-next" id="edgeNext" aria-label="${t("next")}"><span class="page-corner corner-next" aria-hidden="true"></span></button>
       </div>
@@ -589,19 +593,14 @@
       book.appendChild(leaf);
       return leaf;
     }
-    // progress 0..1 -> transform. Desktop: rotateY around the spine.
-    // Mobile (stacked pages): rotateX around the middle fold.
+    // progress 0..1 -> transform: rotateY around the spine at every width.
     function paint(d) {
       const p = d.p;
       d.leaf.style.setProperty("--p", p.toFixed(3));
-      if (isMobile()) {
-        d.leaf.style.transform = `rotateX(${(-p * 172).toFixed(1)}deg)`;
-      } else {
-        const rtl = lang === "ar";
-        const sign = (d.dir === "next") === rtl ? 1 : -1;
-        const curl = Math.sin(p * Math.PI) * 4; // slight lift/curl mid-flip
-        d.leaf.style.transform = `rotateY(${(sign * p * 180).toFixed(1)}deg) translateZ(${curl.toFixed(1)}px)`;
-      }
+      const rtl = lang === "ar";
+      const sign = (d.dir === "next") === rtl ? 1 : -1;
+      const lift = Math.sin(p * Math.PI) * 30; // page lifts toward viewer mid-turn
+      d.leaf.style.transform = `rotateY(${(sign * p * 180).toFixed(1)}deg) translateZ(${lift.toFixed(1)}px)`;
     }
     function endDrag(d, complete) {
       const leaf = d.leaf;
@@ -709,7 +708,13 @@
     endEl.innerHTML = end;
     startEl.scrollTop = 0; endEl.scrollTop = 0;
     const book = document.querySelector("#bookStage .open-book");
-    if (book) { book.dataset.view = bookState.view; book.dataset.single = "spread"; }
+    if (book) {
+      book.dataset.view = bookState.view; book.dataset.single = "spread";
+      const total0 = pageCount(s), frac = total0 > 1 ? pageIndex(s) / (total0 - 1) : 0;
+      const read = Math.round(5 + frac * 23), unread = Math.round(5 + (1 - frac) * 23);
+      book.style.setProperty("--stack-right", (lang === "ar" ? read : unread) + "px");
+      book.style.setProperty("--stack-left", (lang === "ar" ? unread : read) + "px");
+    }
     // toolbar / edges state
     const i = pageIndex(s), total = pageCount(s);
     const pn = document.getElementById("pageNum");
@@ -797,11 +802,11 @@
       <span class="ch-code">${esc(c.code)} · ${idx + 1}/${s.chapters.length}</span>
       <h2 class="ch-title">${esc(chTitle(c))}</h2>
       <div class="ch-actions" id="chActions">
-        <button class="chip" data-act="files">📄 ${t("files")}</button>
-        <button class="chip" data-act="summary">✦ ${t("summary")}</button>
-        <button class="chip" data-act="important">★ ${t("important")}</button>
-        <button class="chip" data-act="exam">📝 ${t("exam")} (${c.quiz.length})</button>
-        <button class="chip" data-act="traps">🪤 ${t("traps")}</button>
+        <button class="chip" data-act="files"><span class="chip-num">1</span>📄 ${t("files")}</button>
+        <button class="chip" data-act="summary"><span class="chip-num">2</span>✦ ${t("summary")}</button>
+        <button class="chip" data-act="important"><span class="chip-num">3</span>★ ${t("important")}</button>
+        <button class="chip" data-act="exam"><span class="chip-num">4</span>📝 ${t("exam")} (${c.quiz.length})</button>
+        <button class="chip" data-act="traps"><span class="chip-num">5</span>🪤 ${t("traps")}</button>
       </div>
       <div class="nav-row">
         <button class="btn btn-soft" data-nav="contents">📖 ${t("backContents")}</button>
@@ -924,12 +929,14 @@
     const leaf = document.createElement("div");
     leaf.className = "flip-leaf " + dirClass(which === "end" ? "next" : "prev");
     leaf.setAttribute("aria-hidden", "true");
-    leaf.innerHTML = '<div class="flip-face flip-front"></div><div class="flip-face flip-back"></div>';
+    const leaving = document.getElementById(which === "end" ? "pageStart" : "pageEnd");
+    leaf.innerHTML = '<div class="flip-face flip-front"><div class="flip-clone"></div></div><div class="flip-face flip-back"></div>';
+    if (leaving) leaf.querySelector(".flip-clone").innerHTML = leaving.innerHTML;
     book.appendChild(leaf);
     setTimeout(() => {
       const sc = document.getElementById(which === "end" ? "pageEnd" : "pageStart");
-      if (sc) sc.scrollTop = 0; }, 240);
-    setTimeout(() => leaf.remove(), 560);
+      if (sc) sc.scrollTop = 0; }, 360);
+    setTimeout(() => leaf.remove(), 730);
   }
   function trapsHTML(s, c) {
     const traps = trapsFor(s, c).slice(0, 12);
