@@ -406,8 +406,9 @@
     if (i >= s.chapters.length + 2) return { view: "midterm", cid: null };
     return { view: "chapter", cid: s.chapters[i - 2].id };
   }
-  function setView(s, target) {
+  function setView(s, target, silent) {
     bookState = { sid: s.id, view: target.view, cid: target.cid || null };
+    if (silent) return; // mid-drag crossing: route/history only on release
     last = { sid: s.id, cid: target.view === "chapter" ? target.cid : null, panel: target.panel || (last && last.sid === s.id && last.cid === target.cid ? last.panel : null) };
     store.set("last", last);
     if (target.view === "chapter" && target.cid) pushRecent(s.id, target.cid, last.panel);
@@ -425,6 +426,66 @@
     return c.innerHTML;
   }
   const dirClass = dir => (dir === "next" ? "flip-dir-next" : "flip-dir-prev") + (lang === "ar" ? " flip-rtl" : " flip-ltr");
+
+  /* ---- v9.6 REAL page leaf (Ahmed: "وقف في النص الورقة في النص") ----
+     One physical leaf: front face = the page leaving, back face =
+     the page it lands as, shading that moves with the angle, a
+     slight flex/bend, and content underneath swaps exactly when
+     the leaf passes edge-on (p=0.5) — and swaps back if the finger
+     drags it back. Drag paints the EXACT finger progress (no
+     smoothing lag), so wherever the finger stops, the paper stops. */
+  const leafSign = dir => ((dir === "next") === (lang === "ar")) ? 1 : -1;
+  const leafOnLeft = dir => (dir === "next") === (lang === "ar");
+  function leavingEl(dir) { return document.getElementById(leafOnLeft(dir) ? "pageStart" : "pageEnd"); }
+  function landingEl(dir) { return document.getElementById(leafOnLeft(dir) ? "pageEnd" : "pageStart"); }
+  function makeLeaf(dir, cls) {
+    const leaf = document.createElement("div");
+    leaf.className = cls + " leaf96 " + dirClass(dir) + (leafOnLeft(dir) ? " leaf-left" : " leaf-right");
+    leaf.setAttribute("aria-hidden", "true");
+    leaf.innerHTML =
+      '<div class="leaf-inner">' +
+        '<div class="flip-face flip-front"><div class="flip-clone"></div><div class="flip-shade"></div></div>' +
+        '<div class="flip-face flip-back"><div class="flip-clone"></div><div class="flip-shade"></div></div>' +
+      "</div>";
+    const front = leavingEl(dir);
+    if (front) leaf.querySelector(".flip-front .flip-clone").innerHTML = lightCloneHTML(front);
+    paintLeaf(leaf, dir, 0);
+    return leaf;
+  }
+  function fillLeafBack(leaf, dir) {
+    const back = landingEl(dir), slot = leaf.querySelector(".flip-back .flip-clone");
+    if (back && slot && !slot.innerHTML) slot.innerHTML = lightCloneHTML(back);
+  }
+  function paintLeaf(leaf, dir, p) {
+    const sign = leafSign(dir);
+    const bend = Math.sin(p * Math.PI);            // 0 at rest, 1 edge-on
+    leaf.style.setProperty("--p", p.toFixed(4));
+    leaf.style.setProperty("--shade", bend.toFixed(4));
+    leaf.style.setProperty("--bend", (-sign * bend * 7).toFixed(2) + "deg");
+    leaf.style.transform =
+      `translate3d(0,0,${(bend * 34).toFixed(1)}px) rotateY(${(sign * p * 180).toFixed(2)}deg)`;
+  }
+  const raf96 = window.requestAnimationFrame
+    ? window.requestAnimationFrame.bind(window)
+    : cb => setTimeout(() => cb(performance.now()), 16);
+  // Gentle full-page turn driven by rAF; onCross fires at p=0.5.
+  function animateLeaf(leaf, dir, from, to, dur, onCross, onDone) {
+    const t0 = performance.now();
+    let crossed = (from < 0.5) === (to < 0.5); // already on target side
+    const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const step = now => {
+      if (!leaf.isConnected) return;               // book closed mid-turn
+      const t = Math.min(1, (now - t0) / dur);
+      const p = from + (to - from) * ease(t);
+      paintLeaf(leaf, dir, p);
+      if (!crossed && ((from < 0.5 && p >= 0.5) || (from > 0.5 && p <= 0.5))) {
+        crossed = true; if (onCross) onCross(p);
+      }
+      if (t < 1) raf96(step);
+      else { paintLeaf(leaf, dir, to); if (onDone) onDone(); }
+    };
+    raf96(step);
+  }
   function later(fn, ms) { flipTimers.push(setTimeout(fn, ms)); }
   function clearFlipTimers() { flipTimers.forEach(clearTimeout); flipTimers = []; }
 
@@ -735,15 +796,11 @@
       later(() => { setView(s, target); updateSpreadContent(s); }, 260);
       later(() => { leaves.forEach(l => l.remove()); flipBusy = false; }, 260 + n * 55 + 300);
     } else {
-      const leaf = document.createElement("div");
-      leaf.className = "flip-leaf " + dirClass(dir);
-      leaf.setAttribute("aria-hidden", "true");
-      const leaving = document.getElementById("pageStart");
-      leaf.innerHTML = '<div class="flip-face flip-front"><div class="flip-clone"></div></div><div class="flip-face flip-back"></div>';
-      if (leaving) leaf.querySelector(".flip-clone").innerHTML = lightCloneHTML(leaving);
+      const leaf = makeLeaf(dir, "flip-leaf");
       book.appendChild(leaf);
-      later(() => { setView(s, target); updateSpreadContent(s); }, 520);
-      later(() => { leaf.remove(); flipBusy = false; }, 1080);
+      animateLeaf(leaf, dir, 0, 1, 980,
+        () => { setView(s, target); updateSpreadContent(s); fillLeafBack(leaf, dir); },
+        () => { leaf.remove(); flipBusy = false; });
     }
   }
   function goNext(s) { const i = pageIndex(s); if (i < pageCount(s) - 1) navigate(s, targetForIndex(s, i + 1), "flip"); }
@@ -809,46 +866,41 @@
     const isMobile = () => window.matchMedia("(max-width: 820px)").matches;
 
     function leafFor(dir) {
-      const leaf = document.createElement("div");
-      leaf.className = "drag-leaf " + dirClass(dir);
-      leaf.setAttribute("aria-hidden", "true");
-      leaf.innerHTML = '<div class="flip-face flip-front"></div><div class="flip-face flip-back"></div>';
+      const leaf = makeLeaf(dir, "drag-leaf");
       book.appendChild(leaf);
       return leaf;
     }
-    // progress 0..1 -> transform: rotateY around the spine at every width.
-    function paint(d) {
-      const p = d.p;
-      d.leaf.style.setProperty("--p", p.toFixed(3));
-      const rtl = lang === "ar";
-      const sign = (d.dir === "next") === rtl ? 1 : -1;
-      const lift = Math.sin(p * Math.PI) * 30; // page lifts toward viewer mid-turn
-      d.leaf.style.transform = `translate3d(0,0,${lift.toFixed(1)}px) rotateY(${(sign * p * 180).toFixed(1)}deg)`;
+    function paint(d) { paintLeaf(d.leaf, d.dir, d.p); }
+    // Underneath content follows the leaf: past edge-on the new
+    // spread is revealed; drag back below half and the old spread
+    // returns — exactly like holding a real page mid-turn.
+    function syncSwap(d) {
+      if (!d.canGo || !d.target || d.target.view === "cover") return;
+      if (d.p >= 0.5 && !d.swapped) {
+        d.swapped = true;
+        setView(s, d.target, true); updateSpreadContent(s);
+        fillLeafBack(d.leaf, d.dir);
+      } else if (d.p < 0.5 && d.swapped) {
+        d.swapped = false;
+        setView(s, d.origin, true); updateSpreadContent(s);
+      }
     }
     function endDrag(d, complete) {
       const leaf = d.leaf;
       stage.classList.remove("dragging");
       if (!leaf) { flipBusy = false; return; }
       const dist = complete ? 1 - d.p : d.p;
-      const dur = Math.max(420, Math.min(850, 430 + dist * 520));
-      leaf.style.transition = complete
-        ? `transform ${dur}ms cubic-bezier(.25,.75,.3,1)`
-        : `transform ${dur}ms cubic-bezier(.25,1.15,.35,1)`; // gentle spring back
-      const finalP = complete ? 1 : 0;
-      d.p = finalP; paint(d);
-      if (complete) {
-        const i = pageIndex(s);
-        const target = targetForIndex(s, d.dir === "next" ? i + 1 : i - 1);
-        if (target.view === "cover") {
-          // v9.5: dragged back to the cover -> close, descend, home.
-          later(() => { leaf.remove(); flipBusy = false; closeBook(); }, Math.round(dur * 0.6));
-          return;
-        }
-        later(() => { setView(s, target); updateSpreadContent(s); }, Math.round(dur * 0.55));
-        later(() => { leaf.remove(); flipBusy = false; }, dur + 40);
-      } else {
-        later(() => { leaf.remove(); flipBusy = false; }, dur + 40);
-      }
+      const dur = Math.max(340, Math.min(900, 360 + dist * 640));
+      animateLeaf(leaf, d.dir, d.p, complete ? 1 : 0, dur,
+        p => { d.p = p; syncSwap(d); },
+        () => {
+          d.p = complete ? 1 : 0; syncSwap(d);
+          leaf.remove(); flipBusy = false;
+          if (complete && d.target) {
+            if (d.target.view === "cover") { closeBook(); return; }
+            setView(s, d.target); // now push the clean route, once
+          } else if (d.origin) setView(s, d.origin, true);
+        });
     }
 
     book.addEventListener("pointerdown", e => {
@@ -857,7 +909,7 @@
       const edge = e.target.closest(".edge-zone");
       if (!edge && e.target.closest(INTERACTIVE)) return;
       if (e.target.closest("button") && !edge) return;
-      bookW = Math.max(220, book.offsetWidth * 0.46);
+      bookW = Math.max(160, book.offsetWidth * 0.5); // drag one page-width = full turn
       drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(),
                active: false, dir: null, leaf: null, p: 0, canGo: false, lastX: e.clientX, lastT: performance.now(), vx: 0 };
     });
@@ -876,26 +928,37 @@
         drag.dir = (lang === "ar" ? dx > 0 : dx < 0) ? "next" : "prev";
         const i = pageIndex(s);
         drag.canGo = drag.dir === "next" ? i < pageCount(s) - 1 : i > -1;
+        drag.origin = targetForIndex(s, i);
+        drag.target = drag.canGo ? targetForIndex(s, drag.dir === "next" ? i + 1 : i - 1) : null;
+        drag.swapped = false;
         drag.leaf = leafFor(drag.dir);
         flipBusy = true;
         stage.classList.add("dragging");
         try { book.setPointerCapture(e.pointerId); } catch (err) {}
         if (window.getSelection) window.getSelection().removeAllRanges();
       }
-      // If the finger reverses past the start, flip direction live.
+      // Finger back at the start and pushing the other way: turn
+      // the other page instead, from zero, like a real book.
       const wantDir = (lang === "ar" ? dx > 0 : dx < 0) ? "next" : "prev";
-      if (wantDir !== drag.dir && Math.abs(dx) > 24) {
+      if (wantDir !== drag.dir && drag.p < 0.04) {
+        if (drag.swapped) { drag.p = 0; syncSwap(drag); }
         drag.leaf.remove();
         drag.dir = wantDir;
+        drag.x0 = e.clientX - (dx > 0 ? 8 : -8);
         const i = pageIndex(s);
         drag.canGo = drag.dir === "next" ? i < pageCount(s) - 1 : i > -1;
+        drag.origin = targetForIndex(s, i);
+        drag.target = drag.canGo ? targetForIndex(s, drag.dir === "next" ? i + 1 : i - 1) : null;
+        drag.swapped = false;
         drag.leaf = leafFor(drag.dir);
       }
       const w = bookW || 300;
-      let p = Math.min(1, Math.abs(dx) / w);
-      if (!drag.canGo) p = Math.min(0.22, p * 0.3);      // rubber-band at the ends
-      drag.p = drag.p + (p - drag.p) * 0.72; // smoothed follow, no jitter
-      if (!paintRaf) paintRaf = requestAnimationFrame(() => { paintRaf = 0; if (drag && drag.leaf) paint(drag); });
+      const eff = Math.max(0, Math.abs(e.clientX - drag.x0) - 8);
+      let p = Math.min(1, eff / w);
+      if (!drag.canGo) p = Math.min(0.18, p * 0.35);    // rubber-band at the ends
+      drag.p = p; // EXACT: stop in the middle, paper stays in the middle
+      syncSwap(drag);
+      if (!paintRaf) paintRaf = raf96(() => { paintRaf = 0; if (drag && drag.leaf) paint(drag); });
       e.preventDefault();
     });
 
