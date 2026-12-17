@@ -2419,3 +2419,43 @@ body.book-open .title-page-frame,body.book-open .title-page .b-icon{
   60%{opacity:1;transform:translate3d(0,-8px,0) scale(1.008) rotateX(-1deg)}
   100%{opacity:1;transform:translate3d(0,0,0) scale(1) rotateX(0)}}
 @media (prefers-reduced-motion:reduce){.open-book.opening{animation:none!important}}
+
+/* ===== v9.6 REAL PAGE LEAF =====
+   Front/back faces with real page content, angle-driven shading
+   (opacity only = compositor), slight flex via --bend, GPU only.
+   JS paints exact finger progress: mid-stop = paper mid-turn. */
+.leaf96{animation:none!important;transform-style:preserve-3d;
+  will-change:transform;pointer-events:none;filter:none!important;box-shadow:none!important}
+.leaf96.leaf-left{left:0!important;right:auto!important;transform-origin:100% 50%!important;
+  border-radius:4px 10px 10px 4px}
+.leaf96.leaf-right{right:0!important;left:auto!important;transform-origin:0 50%!important;
+  border-radius:10px 4px 4px 10px}
+.leaf-inner{position:absolute;inset:0;transform-style:preserve-3d;
+  transform:rotateY(var(--bend,0deg))}
+.leaf-left .leaf-inner{transform-origin:100% 50%}
+.leaf-right .leaf-inner{transform-origin:0 50%}
+.leaf96 .flip-face{position:absolute;inset:0;overflow:hidden;
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  contain:layout paint;box-shadow:none!important;
+  background:repeating-linear-gradient(180deg,transparent 0 31px,rgba(138,109,47,.10) 31px 32px),
+    linear-gradient(105deg,#fdf8ec 55%,#f3e7c9)}
+.leaf96 .flip-back{transform:rotateY(180deg)}
+.leaf96 .flip-clone{position:absolute;inset:0;overflow:hidden}
+.flip-shade{position:absolute;inset:0;pointer-events:none;opacity:var(--shade,0)}
+.leaf-left .flip-front .flip-shade{background:linear-gradient(90deg,
+  rgba(255,255,255,.20),transparent 32%,rgba(70,45,10,.16) 72%,rgba(50,32,5,.42))}
+.leaf-left .flip-back .flip-shade{background:linear-gradient(270deg,
+  rgba(255,255,255,.20),transparent 32%,rgba(70,45,10,.16) 72%,rgba(50,32,5,.42))}
+.leaf-right .flip-front .flip-shade{background:linear-gradient(270deg,
+  rgba(255,255,255,.20),transparent 32%,rgba(70,45,10,.16) 72%,rgba(50,32,5,.42))}
+.leaf-right .flip-back .flip-shade{background:linear-gradient(90deg,
+  rgba(255,255,255,.20),transparent 32%,rgba(70,45,10,.16) 72%,rgba(50,32,5,.42))}
+/* bright paper edge while turning */
+.leaf96 .flip-face::after{content:"";position:absolute;top:0;bottom:0;width:3px;
+  background:linear-gradient(180deg,rgba(255,252,240,.0),rgba(255,252,240,.85),rgba(255,252,240,.0));
+  opacity:var(--shade,0);pointer-events:none}
+.leaf-left .flip-front::after{left:0}
+.leaf-left .flip-back::after{right:0}
+.leaf-right .flip-front::after{right:0}
+.leaf-right .flip-back::after{left:0}
+@media (prefers-reduced-motion:reduce){.leaf96{will-change:auto}}
