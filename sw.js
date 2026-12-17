@@ -1,6 +1,6 @@
 // Service worker — caches the app shell only (HTML/CSS/JS/data).
 // PDFs are NOT cached; they always load from the network.
-const CACHE = "sgu-books-shell-v86";
+const CACHE = "sgu-books-shell-v87";
 const SHELL = [
   "./",
   "./index.html",
