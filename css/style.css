@@ -1960,3 +1960,11 @@ code{unicode-bidi:isolate}
 .edge-prev .page-corner{transform-origin:0 100%}
 @keyframes cornerCurl{0%,100%{transform:scale(1);opacity:.75}50%{transform:scale(1.45);opacity:1}}
 @media (prefers-reduced-motion:reduce){.edge-zone .page-corner{animation:none}}
+
+/* v8.6 language buttons: always tappable, above every overlay */
+.uni-topbar{position:relative;z-index:90}
+.lang-btn,.tb-lang,[data-lang-set]{position:relative;z-index:200;pointer-events:auto!important;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;min-height:44px}
+.book-toolbar{z-index:30!important;pointer-events:auto}
+.toast{pointer-events:none!important}
+.hero-papers,.hero-paper{pointer-events:none!important}
