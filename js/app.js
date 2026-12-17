@@ -22,15 +22,53 @@
   let bookState = null;                   // {sid, view:'contents'|'chapter'|'midterm', cid}
   let flipBusy = false;                   // guard against double-flip / opening
   let restoring = false, curRoute = "";
+  // Clean, readable links only — never percent-encoded JSON in the address bar.
+  // Home: /SGU-Books/ · Book: #/cs304 · Lecture: #/cs304/ch1/summary · Page: #/gpa
+  const slug = v => String(v || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
+  function cleanRoute(state) {
+    if (!state || state.v === "home") return location.pathname;
+    if (state.v === "page") return "#/" + slug(state.page);
+    if (state.v === "book") {
+      let r = "#/" + slug(state.sid);
+      if (state.view === "chapter" && state.cid) {
+        r += "/" + slug(state.cid);
+        if (state.panel) r += "/" + slug(state.panel);
+      } else if (state.view && state.view !== "contents") {
+        r += "/" + slug(state.view);
+      }
+      return r;
+    }
+    return location.pathname;
+  }
+  function stateFromHash() {
+    const raw = location.hash.replace(/^#/, "");
+    if (!raw || raw === "/" || raw === "books") return { v: "home" };
+    // Old percent-encoded links still open, then get replaced by the clean form.
+    if (raw.charAt(0) === "%" || raw.charAt(0) === "{") {
+      try { const st = JSON.parse(decodeURIComponent(raw)); if (st && st.v) return st; } catch (e) {}
+      return { v: "home" };
+    }
+    const parts = raw.replace(/^\//, "").split("/").filter(Boolean).map(slug);
+    const pages = ["gpa", "weekly", "exams", "weak", "ask", "glossary", "compare", "tools", "settings", "daily", "studynow"];
+    if (parts.length === 1 && pages.indexOf(parts[0]) >= 0) return { v: "page", page: parts[0] };
+    const s = DATA.subjects.find(x => x.id === parts[0]);
+    if (!s) return { v: "home" };
+    if (parts.length === 1) return { v: "book", sid: s.id, view: "contents", cid: null, panel: null };
+    if (parts[1] === "lectures" || parts[1] === "midterm") return { v: "book", sid: s.id, view: parts[1], cid: null, panel: null };
+    const ch = s.chapters.find(c => c.id === parts[1]);
+    if (!ch) return { v: "book", sid: s.id, view: "contents", cid: null, panel: null };
+    const panels = ["files", "summary", "important", "traps"];
+    return { v: "book", sid: s.id, view: "chapter", cid: ch.id, panel: panels.indexOf(parts[2]) >= 0 ? parts[2] : "summary" };
+  }
   function routePush(state) {
     const k = JSON.stringify(state);
     if (restoring || k === curRoute) return;
     curRoute = k;
-    try { history.pushState(state, "", "#" + encodeURIComponent(k)); } catch (e) {}
+    try { history.pushState(state, "", cleanRoute(state)); } catch (e) {}
   }
   function routeReplace(state) {
     curRoute = JSON.stringify(state);
-    try { history.replaceState(state, "", "#" + encodeURIComponent(curRoute)); } catch (e) {}
+    try { history.replaceState(state, "", cleanRoute(state)); } catch (e) {}
   }
   let flipTimers = [];
 
@@ -2797,8 +2835,7 @@
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
 
-  window.addEventListener("popstate", e => {
-    const st = e.state || { v: "home" };
+  function restoreState(st) {
     restoring = true; curRoute = JSON.stringify(st);
     try {
       const stage = document.getElementById("bookStage");
@@ -2811,7 +2848,7 @@
           if (stage) stage.remove();
           document.body.style.overflow = "";
           openBook(st.sid, st.view === "chapter" ? st.cid : null, st.panel || null);
-          if (st.view === "midterm") { const s = subjById(st.sid); setView(s, { view: "midterm", cid: null }); updateSpreadContent(s); }
+          if (st.view === "midterm" || st.view === "lectures") { const s = subjById(st.sid); setView(s, { view: st.view, cid: null }); updateSpreadContent(s); }
         }
       } else if (st.v === "page") {
         if (stage) stage.remove();
@@ -2823,7 +2860,11 @@
         renderHome();
       }
     } finally { restoring = false; }
-  });
-  routeReplace({ v: "home" });
-  renderHome();
+  }
+  window.addEventListener("popstate", e => restoreState(e.state || stateFromHash()));
+  // Open straight from a clean shared link (or an old percent link, cleaned up).
+  const initialState = stateFromHash();
+  routeReplace(initialState);
+  if (initialState.v === "home") renderHome();
+  else restoreState(initialState);
 })();
