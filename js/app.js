@@ -54,7 +54,7 @@
     const s = DATA.subjects.find(x => x.id === parts[0]);
     if (!s) return { v: "home" };
     if (parts.length === 1) return { v: "book", sid: s.id, view: "contents", cid: null, panel: null };
-    if (parts[1] === "lectures" || parts[1] === "midterm") return { v: "book", sid: s.id, view: parts[1], cid: null, panel: null };
+    if (parts[1] === "lectures" || parts[1] === "midterm" || parts[1] === "cover") return { v: "book", sid: s.id, view: parts[1], cid: null, panel: null };
     const ch = s.chapters.find(c => c.id === parts[1]);
     if (!ch) return { v: "book", sid: s.id, view: "contents", cid: null, panel: null };
     const panels = ["files", "summary", "important", "traps"];
@@ -390,14 +390,17 @@
      Riffle: 3-7 .riffle-leaf staggered 70ms (opening + long jumps). */
   const pageCount = s => s.chapters.length + 3;
   function pageIndex(s) {
-    if (!bookState || bookState.view === "contents") return 0;
+    if (!bookState) return 0;
+    if (bookState.view === "cover") return -1;
+    if (bookState.view === "contents") return 0;
     if (bookState.view === "lectures") return 1;
     if (bookState.view === "midterm") return s.chapters.length + 2;
     const i = s.chapters.findIndex(c => c.id === bookState.cid);
     return i < 0 ? 0 : i + 2;
   }
   function targetForIndex(s, i) {
-    if (i <= 0) return { view: "contents", cid: null };
+    if (i < 0) return { view: "cover", cid: null };
+    if (i === 0) return { view: "contents", cid: null };
     if (i === 1) return { view: "lectures", cid: null };
     if (i >= s.chapters.length + 2) return { view: "midterm", cid: null };
     return { view: "chapter", cid: s.chapters[i - 2].id };
@@ -475,6 +478,7 @@
       if (opened) return; opened = true;
       playSound("flip");
       book.classList.remove("book-closed-wait");
+      stage.classList.add("book-opened");
       book.classList.add("opening");
       if (fromAngle != null) {
         cover.classList.remove("cover-dragging");
@@ -548,6 +552,97 @@
     cover.onclick = () => doOpen(null);
   }
 
+  // v9.3: the COVER is part of the page sequence. Flipping back past
+  // the first spread closes the book onto its leather cover; flipping
+  // forward (tap / drag / next) reopens it — riffing a real book.
+  function makeCoverEl(s, hint) {
+    const cover = document.createElement("button");
+    cover.type = "button";
+    cover.className = "closed-book cover-in-seq subj-" + s.id;
+    cover.setAttribute("aria-label", lang === "ar" ? "افتح الكتاب" : "Open the book");
+    cover.innerHTML = `
+      <span class="closed-spine" aria-hidden="true"></span>
+      <span class="closed-pages" aria-hidden="true"></span>
+      <span class="cover-frame">
+        <span class="code">${s.code}</span>
+        <span class="b-icon">${icon(s.icon)}</span>
+        <span class="opening-title">${esc(sName(s))}</span>
+        <span class="closed-hint">${hint || (lang === "ar" ? "دوس على الغلاف عشان تفتح الكتاب" : "Tap the cover to open the book")}</span>
+      </span>`;
+    return cover;
+  }
+  function showCoverInSeq(s, animateIn) {
+    const stage = document.getElementById("bookStage");
+    if (!stage || stage.querySelector(".cover-in-seq")) return;
+    const cover = makeCoverEl(s);
+    if (animateIn && !reduced) cover.classList.add("cover-returning");
+    else cover.classList.add("cover-ready");
+    stage.appendChild(cover);
+    stage.classList.add("cover-closed");
+    let opened = false;
+    const rtl = lang === "ar";
+    function doOpen(fromAngle) {
+      if (opened) return; opened = true;
+      playSound("flip");
+      stage.classList.remove("cover-closed");
+      if (fromAngle != null) {
+        cover.classList.remove("cover-dragging");
+        cover.style.transition = "transform .8s cubic-bezier(.3,.65,.35,1), opacity .8s";
+        cover.style.transform = `translate3d(-50%,-50%,0) rotateY(${(rtl ? 172 : -172)}deg)`;
+        cover.style.opacity = "0"; cover.style.pointerEvents = "none";
+      } else cover.classList.add("cover-opening");
+      setView(s, { view: "contents", cid: null });
+      updateSpreadContent(s);
+      later(() => cover.remove(), 1450);
+    }
+    let cdrag = null, coverW = 0, coverRaf = 0;
+    cover.addEventListener("pointerdown", e => {
+      if (opened) return;
+      cover.classList.add("cover-ready");
+      cdrag = { id: e.pointerId, x0: e.clientX, angle: 0, moved: false };
+      coverW = Math.max(200, cover.offsetWidth);
+      try { cover.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    cover.addEventListener("pointermove", e => {
+      if (!cdrag || e.pointerId !== cdrag.id || opened) return;
+      const dx = e.clientX - cdrag.x0, w = coverW || 300;
+      let angle = Math.max(0, Math.min(172, ((rtl ? -dx : dx) / w) * 180));
+      if (Math.abs(dx) > 8) cdrag.moved = true;
+      cdrag.angle = angle;
+      if (cdrag.moved) {
+        cover.classList.add("cover-dragging");
+        cover.style.transition = "none";
+        if (!coverRaf) coverRaf = requestAnimationFrame(() => {
+          coverRaf = 0;
+          if (cdrag) cover.style.transform = `translate3d(-50%,-50%,0) rotateY(${(rtl ? cdrag.angle : -cdrag.angle).toFixed(1)}deg)`;
+        });
+        e.preventDefault();
+      }
+    });
+    const rel = e => {
+      if (!cdrag || e.pointerId !== cdrag.id) return;
+      const d = cdrag; cdrag = null;
+      if (opened || !d.moved) return;
+      if (d.angle > 55) { doOpen(d.angle); return; }
+      cover.classList.remove("cover-dragging");
+      cover.style.transition = "transform .55s cubic-bezier(.2,1.2,.35,1)";
+      cover.style.transform = "translate3d(-50%,-50%,0) rotateY(0deg)";
+      const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); };
+      cover.addEventListener("click", swallow, true);
+      setTimeout(() => cover.removeEventListener("click", swallow, true), 350);
+    };
+    cover.addEventListener("pointerup", rel, { passive: true });
+    cover.addEventListener("pointercancel", rel, { passive: true });
+    cover.onclick = () => doOpen(null);
+  }
+  function hideCoverInSeq() {
+    const stage = document.getElementById("bookStage");
+    if (!stage) return;
+    stage.classList.remove("cover-closed");
+    const c = stage.querySelector(".cover-in-seq");
+    if (c) c.remove();
+  }
+
   function closeBook() {
     stopTTS();
     const stage = document.getElementById("bookStage");
@@ -564,11 +659,12 @@
     if (flipBusy || !bookState) return;
     stopTTS();
     const from = pageIndex(s);
-    const to = target.view === "contents" ? 0
+    const to = target.view === "cover" ? -1
+      : target.view === "contents" ? 0
       : target.view === "lectures" ? 1
       : target.view === "midterm" ? s.chapters.length + 2
       : s.chapters.findIndex(c => c.id === target.cid) + 2;
-    if (to === from || to < 0) return;
+    if (to === from || to < -1) return;
     const dir = to > from ? "next" : "prev";
     if (!mode) mode = Math.abs(to - from) > 1 ? "riffle" : "flip";
     if (reduced || mode === "instant") { setView(s, target); updateSpreadContent(s); return; }
@@ -601,7 +697,7 @@
     }
   }
   function goNext(s) { const i = pageIndex(s); if (i < pageCount(s) - 1) navigate(s, targetForIndex(s, i + 1), "flip"); }
-  function goPrev(s) { const i = pageIndex(s); if (i > 0) navigate(s, targetForIndex(s, i - 1), "flip"); }
+  function goPrev(s) { const i = pageIndex(s); if (i > -1) navigate(s, targetForIndex(s, i - 1), "flip"); }
   function gotoChapter(s, cid, mode) { navigate(s, { view: "chapter", cid }, mode); }
   function gotoContents(s) { navigate(s, { view: "contents", cid: null }); }
 
@@ -722,7 +818,7 @@
         drag.active = true;
         drag.dir = (lang === "ar" ? dx > 0 : dx < 0) ? "next" : "prev";
         const i = pageIndex(s);
-        drag.canGo = drag.dir === "next" ? i < pageCount(s) - 1 : i > 0;
+        drag.canGo = drag.dir === "next" ? i < pageCount(s) - 1 : i > -1;
         drag.leaf = leafFor(drag.dir);
         flipBusy = true;
         stage.classList.add("dragging");
@@ -735,7 +831,7 @@
         drag.leaf.remove();
         drag.dir = wantDir;
         const i = pageIndex(s);
-        drag.canGo = drag.dir === "next" ? i < pageCount(s) - 1 : i > 0;
+        drag.canGo = drag.dir === "next" ? i < pageCount(s) - 1 : i > -1;
         drag.leaf = leafFor(drag.dir);
       }
       const w = bookW || 300;
@@ -774,9 +870,9 @@
     const endEl = document.getElementById("pageEnd");
     if (!startEl || !endEl) return;
     let start = "", end = "";
-    if (bookState.view === "contents") { start = subjectStartHTML(s); end = ""; }
-    else if (bookState.view === "lectures") { start = contentsHTML(s); end = ""; }
-    else if (bookState.view === "midterm") { start = midtermStartHTML(s) + midtermEndHTML(s); end = ""; }
+    if (bookState.view === "cover" || bookState.view === "contents") { start = subjectStartHTML(s); end = subjectTitlePageHTML(s); }
+    else if (bookState.view === "lectures") { start = contentsHTML(s); end = subjectTitlePageHTML(s); }
+    else if (bookState.view === "midterm") { start = midtermStartHTML(s); end = midtermEndHTML(s); }
     else {
       const c = s.chapters.find(x => x.id === bookState.cid);
       if (!c) { start = subjectStartHTML(s); end = ""; }
@@ -787,8 +883,8 @@
     startEl.scrollTop = 0; endEl.scrollTop = 0;
     const book = document.querySelector("#bookStage .open-book");
     if (book) {
-      book.dataset.view = bookState.view; book.dataset.single = "start";
-      const total0 = pageCount(s), frac = total0 > 1 ? pageIndex(s) / (total0 - 1) : 0;
+      book.dataset.view = bookState.view; book.removeAttribute("data-single");
+      const total0 = pageCount(s), frac = total0 > 1 ? (pageIndex(s) + 1) / total0 : 0;
       const read = Math.round(10 + frac * 30), unread = Math.round(10 + (1 - frac) * 30);
       book.style.setProperty("--stack-right", (lang === "ar" ? read : unread) + "px");
       book.style.setProperty("--stack-left", (lang === "ar" ? unread : read) + "px");
@@ -796,12 +892,14 @@
     // toolbar / edges state
     const i = pageIndex(s), total = pageCount(s);
     const pn = document.getElementById("pageNum");
-    if (pn) pn.textContent = `${t("page")} ${num(i + 1)} ${t("of")} ${num(total)}`;
+    if (pn) pn.textContent = `${t("page")} ${num(i + 2)} ${t("of")} ${num(total + 1)}`;
     const setDis = (id, dis) => { const el = document.getElementById(id); if (el) { el.disabled = dis; el.classList.toggle("disabled", dis); } };
-    setDis("tbPrev", i <= 0); setDis("edgePrev", i <= 0);
+    setDis("tbPrev", i <= -1); setDis("edgePrev", i <= -1);
     setDis("tbNext", i >= total - 1); setDis("edgeNext", i >= total - 1);
     setDis("tbContents", bookState.view === "contents");
     bindSpreadContent(s);
+    if (bookState.view === "cover") showCoverInSeq(s, true);
+    else hideCoverInSeq();
   }
 
   function subjectStartHTML(s) {
@@ -1044,9 +1142,8 @@
     const endEl = document.getElementById("pageEnd");
     if (endEl) endEl.scrollTop = 0;
     panel.classList.remove("panel-in"); void panel.offsetWidth; panel.classList.add("panel-in");
-    flipToSinglePage("end");
     const pb = document.getElementById("panelBack");
-    if (pb) pb.onclick = () => flipToSinglePage("start");
+    if (pb) pb.onclick = () => { const sc = document.getElementById("pageStart"); if (sc) sc.scrollTop = 0; };
     panel.querySelectorAll(".fc-dl").forEach(a => a.addEventListener("click", () => toast(t("dlStarted"))));
     bindCopyButtons(panel);
     const prBtn = panel.querySelector("[data-print]");
