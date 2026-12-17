@@ -409,6 +409,17 @@
     if (target.view === "chapter" && target.cid) pushRecent(s.id, target.cid, last.panel);
     routePush({ v: "book", sid: s.id, view: target.view, cid: target.cid || null, panel: target.view === "chapter" ? (target.panel || "summary") : null });
   }
+  // Lightweight flip-leaf content: clone but strip ids, interactive
+  // elements and heavy subtrees so the turning page paints cheaply.
+  function lightCloneHTML(el) {
+    if (!el) return "";
+    const c = el.cloneNode(true);
+    c.querySelectorAll("button,a,input,textarea,select,details,svg,img,iframe").forEach(x => x.remove());
+    c.querySelectorAll("[id]").forEach(x => x.removeAttribute("id"));
+    let n = 0;
+    c.querySelectorAll("*").forEach(x => { if (++n > 90) x.remove(); });
+    return c.innerHTML;
+  }
   const dirClass = dir => (dir === "next" ? "flip-dir-next" : "flip-dir-prev") + (lang === "ar" ? " flip-rtl" : " flip-ltr");
   function later(fn, ms) { flipTimers.push(setTimeout(fn, ms)); }
   function clearFlipTimers() { flipTimers.forEach(clearTimeout); flipTimers = []; }
@@ -427,6 +438,7 @@
       document.body.appendChild(stage);
       document.body.style.overflow = "hidden";
     }
+    document.body.classList.add("book-open");
     renderBookStage();
     if (!reduced && !chapterId && !panel && !jump) openingSequence(s);
   }
@@ -474,10 +486,10 @@
         cover.classList.add("cover-opening");
       }
       const leaves = [];
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 6; i++) {
         const leaf = document.createElement("div");
         leaf.className = "riffle-leaf " + dirClass("next");
-        leaf.style.animationDelay = (420 + i * 85) + "ms";
+        leaf.style.animationDelay = (300 + i * 60) + "ms";
         leaf.setAttribute("aria-hidden", "true");
         book.appendChild(leaf); leaves.push(leaf);
       }
@@ -486,19 +498,20 @@
         book.classList.remove("opening");
         book.classList.add("book-settled");
         flipBusy = false;
-      }, 2000);
+      }, 1550);
     }
-    let cdrag = null;
+    let cdrag = null, coverW = 0, coverRaf = 0;
     cover.addEventListener("pointerdown", e => {
       if (opened) return;
       cover.classList.add("cover-ready");
       cdrag = { id: e.pointerId, x0: e.clientX, angle: 0, moved: false, t0: performance.now() };
+      coverW = Math.max(200, cover.offsetWidth);
       try { cover.setPointerCapture(e.pointerId); } catch (err) {}
     });
     cover.addEventListener("pointermove", e => {
       if (!cdrag || e.pointerId !== cdrag.id || opened) return;
       const dx = e.clientX - cdrag.x0;
-      const w = Math.max(200, cover.getBoundingClientRect().width);
+      const w = coverW || 300;
       // RTL: drag left opens; LTR: drag right opens. Angle follows finger.
       let angle = ((rtl ? -dx : dx) / w) * 180;
       angle = Math.max(0, Math.min(172, angle));
@@ -507,7 +520,10 @@
       if (cdrag.moved) {
         cover.classList.add("cover-dragging");
         cover.style.transition = "none";
-        cover.style.transform = `translate(-50%,-50%) rotateY(${(rtl ? angle : -angle).toFixed(1)}deg)`;
+        if (!coverRaf) coverRaf = requestAnimationFrame(() => {
+          coverRaf = 0;
+          if (cdrag) cover.style.transform = `translate3d(-50%,-50%,0) rotateY(${(rtl ? cdrag.angle : -cdrag.angle).toFixed(1)}deg)`;
+        });
         if (angle > 12) book.classList.remove("book-closed-wait");
         e.preventDefault();
       }
@@ -527,8 +543,8 @@
       cover.addEventListener("click", swallow, true);
       setTimeout(() => cover.removeEventListener("click", swallow, true), 350);
     };
-    cover.addEventListener("pointerup", coverRelease);
-    cover.addEventListener("pointercancel", coverRelease);
+    cover.addEventListener("pointerup", coverRelease, { passive: true });
+    cover.addEventListener("pointercancel", coverRelease, { passive: true });
     cover.onclick = () => doOpen(null);
   }
 
@@ -538,7 +554,7 @@
     if (!stage) { renderHome(); return; }
     clearFlipTimers(); flipBusy = false;
     stage.classList.add("closing");
-    setTimeout(() => { stage.remove(); document.body.style.overflow = ""; }, reduced ? 0 : 330);
+    setTimeout(() => { stage.remove(); document.body.style.overflow = ""; document.body.classList.remove("book-open"); }, reduced ? 0 : 330);
     bookState = null;
     renderHome();
   }
@@ -561,24 +577,24 @@
     flipBusy = true;
     playSound("flip");
     if (mode === "riffle") {
-      const n = Math.min(5, Math.max(3, Math.abs(to - from) + 1));
+      const n = Math.min(3, Math.max(2, Math.abs(to - from)));
       const leaves = [];
       for (let i = 0; i < n; i++) {
         const leaf = document.createElement("div");
         leaf.className = "riffle-leaf " + dirClass(dir);
-        leaf.style.animationDelay = (i * 70) + "ms";
+        leaf.style.animationDelay = (i * 55) + "ms";
         leaf.setAttribute("aria-hidden", "true");
         book.appendChild(leaf); leaves.push(leaf);
       }
       later(() => { setView(s, target); updateSpreadContent(s); }, 300);
-      later(() => { leaves.forEach(l => l.remove()); flipBusy = false; }, 300 + n * 70 + 280);
+      later(() => { leaves.forEach(l => l.remove()); flipBusy = false; }, 300 + n * 55 + 260);
     } else {
       const leaf = document.createElement("div");
       leaf.className = "flip-leaf " + dirClass(dir);
       leaf.setAttribute("aria-hidden", "true");
-      const leaving = document.getElementById(dir === "next" ? "pageEnd" : "pageStart");
+      const leaving = document.getElementById("pageStart");
       leaf.innerHTML = '<div class="flip-face flip-front"><div class="flip-clone"></div></div><div class="flip-face flip-back"></div>';
-      if (leaving) leaf.querySelector(".flip-clone").innerHTML = leaving.innerHTML;
+      if (leaving) leaf.querySelector(".flip-clone").innerHTML = lightCloneHTML(leaving);
       book.appendChild(leaf);
       later(() => { setView(s, target); updateSpreadContent(s); }, 450);
       later(() => { leaf.remove(); flipBusy = false; }, 920);
@@ -642,7 +658,7 @@
   function bindDragFlip(stage, s) {
     const book = stage.querySelector(".open-book");
     if (!book) return;
-    let drag = null; // {id,x0,y0,t0,active,dir,leaf,p,canGo,suppressClick}
+    let drag = null, bookW = 0, paintRaf = 0; // drag {id,x0,y0,t0,active,dir,leaf,p,canGo}
     const INTERACTIVE = "a, input, textarea, select, summary, label, [data-act], [data-play], .book-toolbar, .copy-btn, .chip, .toc-item, .btn, .tool-btn, .opt, .file-card a";
     const isMobile = () => window.matchMedia("(max-width: 820px)").matches;
 
@@ -661,7 +677,7 @@
       const rtl = lang === "ar";
       const sign = (d.dir === "next") === rtl ? 1 : -1;
       const lift = Math.sin(p * Math.PI) * 30; // page lifts toward viewer mid-turn
-      d.leaf.style.transform = `rotateY(${(sign * p * 180).toFixed(1)}deg) translateZ(${lift.toFixed(1)}px)`;
+      d.leaf.style.transform = `translate3d(0,0,${lift.toFixed(1)}px) rotateY(${(sign * p * 180).toFixed(1)}deg)`;
     }
     function endDrag(d, complete) {
       const leaf = d.leaf;
@@ -688,6 +704,7 @@
       const edge = e.target.closest(".edge-zone");
       if (!edge && e.target.closest(INTERACTIVE)) return;
       if (e.target.closest("button") && !edge) return;
+      bookW = Math.max(220, book.offsetWidth * 0.46);
       drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(),
                active: false, dir: null, leaf: null, p: 0, canGo: false, lastX: e.clientX, lastT: performance.now(), vx: 0 };
     });
@@ -721,11 +738,11 @@
         drag.canGo = drag.dir === "next" ? i < pageCount(s) - 1 : i > 0;
         drag.leaf = leafFor(drag.dir);
       }
-      const w = Math.max(220, book.getBoundingClientRect().width * 0.46);
+      const w = bookW || 300;
       let p = Math.min(1, Math.abs(dx) / w);
       if (!drag.canGo) p = Math.min(0.22, p * 0.3);      // rubber-band at the ends
       drag.p = p;
-      paint(drag);
+      if (!paintRaf) paintRaf = requestAnimationFrame(() => { paintRaf = 0; if (drag && drag.leaf) paint(drag); });
       e.preventDefault();
     });
 
@@ -743,7 +760,7 @@
       setTimeout(() => stage.removeEventListener("click", swallow, true), 350);
       endDrag(d, complete);
     };
-    book.addEventListener("pointerup", release);
+    book.addEventListener("pointerup", release, { passive: true });
     book.addEventListener("pointercancel", e => {
       if (!drag || e.pointerId !== drag.id) return;
       const d = drag; drag = null;
@@ -757,12 +774,12 @@
     const endEl = document.getElementById("pageEnd");
     if (!startEl || !endEl) return;
     let start = "", end = "";
-    if (bookState.view === "contents") { start = subjectStartHTML(s); end = subjectTitlePageHTML(s); }
-    else if (bookState.view === "lectures") { start = contentsHTML(s); end = midtermEndHTML(s); }
-    else if (bookState.view === "midterm") { start = midtermStartHTML(s); end = midtermEndHTML(s); }
+    if (bookState.view === "contents") { start = subjectStartHTML(s); end = ""; }
+    else if (bookState.view === "lectures") { start = contentsHTML(s); end = ""; }
+    else if (bookState.view === "midterm") { start = midtermStartHTML(s) + midtermEndHTML(s); end = ""; }
     else {
       const c = s.chapters.find(x => x.id === bookState.cid);
-      if (!c) { start = subjectStartHTML(s); end = subjectTitlePageHTML(s); }
+      if (!c) { start = subjectStartHTML(s); end = ""; }
       else { start = chapterStartHTML(s, c); end = `<div class="ch-panel" id="chPanel"></div>`; }
     }
     startEl.innerHTML = start;
@@ -770,7 +787,7 @@
     startEl.scrollTop = 0; endEl.scrollTop = 0;
     const book = document.querySelector("#bookStage .open-book");
     if (book) {
-      book.dataset.view = bookState.view; book.dataset.single = "spread";
+      book.dataset.view = bookState.view; book.dataset.single = "start";
       const total0 = pageCount(s), frac = total0 > 1 ? pageIndex(s) / (total0 - 1) : 0;
       const read = Math.round(10 + frac * 30), unread = Math.round(10 + (1 - frac) * 30);
       book.style.setProperty("--stack-right", (lang === "ar" ? read : unread) + "px");
@@ -973,14 +990,14 @@
     if (!book || reduced) { fn(); return; }
     playSound("flip");
     const leaves = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 3; i++) {
       const leaf = document.createElement("div");
       leaf.className = "riffle-leaf " + dirClass("next");
-      leaf.style.animationDelay = (i * 80) + "ms";
+      leaf.style.animationDelay = (i * 60) + "ms";
       leaf.setAttribute("aria-hidden", "true");
       book.appendChild(leaf); leaves.push(leaf);
     }
-    setTimeout(() => { leaves.forEach(l => l.remove()); fn(); }, 620);
+    setTimeout(() => { leaves.forEach(l => l.remove()); fn(); }, 520);
   }
   function flipToSinglePage(which) {
     const book = document.querySelector("#bookStage .open-book");
@@ -991,9 +1008,10 @@
     leaf.setAttribute("aria-hidden", "true");
     const leaving = document.getElementById(which === "end" ? "pageStart" : "pageEnd");
     leaf.innerHTML = '<div class="flip-face flip-front"><div class="flip-clone"></div></div><div class="flip-face flip-back"></div>';
-    if (leaving) leaf.querySelector(".flip-clone").innerHTML = leaving.innerHTML;
+    if (leaving) leaf.querySelector(".flip-clone").innerHTML = lightCloneHTML(leaving);
     book.appendChild(leaf);
     setTimeout(() => {
+      book.dataset.single = which;
       const sc = document.getElementById(which === "end" ? "pageEnd" : "pageStart");
       if (sc) sc.scrollTop = 0; }, 360);
     setTimeout(() => leaf.remove(), 730);
