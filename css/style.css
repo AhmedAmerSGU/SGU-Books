@@ -2352,3 +2352,42 @@ body.book-open .title-page-frame,body.book-open .title-page .b-icon{
   .toc-item{font-size:13.5px}
   .closed-book{width:min(340px,80vw);height:min(79dvh,880px)}
 }
+
+/* ===== v9.4 COVER HIDES SPREAD + CLOSE DESCEND + SMOOTHER FLIP =====
+   Ahmed: returning to the cover left the open book visible behind
+   it. Now the spread is hidden completely while the cover shows;
+   closing = cover shuts, book descends out, then home. */
+.open-book{transition:opacity .5s ease,visibility 0s}
+.book-stage.cover-closed .open-book{
+  opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+  transition:opacity .45s ease,visibility 0s .45s}
+.book-stage.cover-closed .book-toolbar{position:relative;z-index:40}
+/* close sequence */
+.book-stage.closing-book .closed-book{pointer-events:none!important}
+.book-stage.closing-book .book-toolbar{
+  opacity:0;transform:translate3d(0,14px,0);pointer-events:none;
+  transition:opacity .45s ease,transform .45s ease}
+.closed-book.book-descending{
+  animation:bookDescend .9s cubic-bezier(.45,.05,.65,.35) both!important}
+@keyframes bookDescend{
+  0%{opacity:1;transform:translate3d(-50%,-50%,0) scale(1) rotateX(0)}
+  35%{opacity:1;transform:translate3d(-50%,-38%,0) scale(.96) rotateX(4deg)}
+  100%{opacity:0;transform:translate3d(-50%,82dvh,0) scale(.72) rotateX(10deg)}}
+.book-stage.stage-exiting{animation:stageExit .9s ease both}
+@keyframes stageExit{0%{opacity:1}55%{opacity:1}100%{opacity:0}}
+/* smoother page turns: gentler ease, slightly quicker, soft lift */
+.flip-dir-next,.flip-dir-prev{
+  animation-duration:1.05s!important;
+  animation-timing-function:cubic-bezier(.3,.68,.34,1)!important}
+.riffle-leaf{animation-duration:.85s!important;
+  animation-timing-function:cubic-bezier(.28,.72,.32,1)!important}
+@keyframes turnNextRtl{
+  0%{transform:translate3d(0,0,0) rotateY(0)}
+  50%{transform:translate3d(0,0,38px) rotateY(90deg)}
+  100%{transform:translate3d(0,0,0) rotateY(180deg)}}
+@keyframes turnPrevRtl{
+  0%{transform:translate3d(0,0,0) rotateY(0)}
+  50%{transform:translate3d(0,0,38px) rotateY(-90deg)}
+  100%{transform:translate3d(0,0,0) rotateY(-180deg)}}
+@media (prefers-reduced-motion:reduce){
+  .closed-book.book-descending,.book-stage.stage-exiting{animation:none!important}}
