@@ -68,7 +68,7 @@
       weakExam: "امتحان نقط الضعف", weakClear: "امسحها",
       time: "الوقت", kbdHint: "اختصارات: <kbd>Esc</kbd> اقفل الكتاب · <kbd>←</kbd><kbd>→</kbd> صفحة قبل/بعد · <kbd>1</kbd>–<kbd>5</kbd> أقسام المحاضرة",
       dlStarted: "بدأ التنزيل ⬇", dlAllNote: "لو المتصفح سألك، اسمح بتنزيل ملفات متعددة.",
-      page: "صفحة", flipHint: "اقلب الصفحة بإصبعك", subjectsLabel: "مادة", dragHint: "اسحب يمين أو شمال"
+      page: "صفحة", subjectsLabel: "مادة"
     },
     en: {
       title1: "University Syllabus", title2: "in Seven Days",
@@ -103,7 +103,7 @@
       weakExam: "Weak-points exam", weakClear: "Clear",
       time: "Time", kbdHint: "Shortcuts: <kbd>Esc</kbd> close book · <kbd>←</kbd><kbd>→</kbd> prev/next page · <kbd>1</kbd>–<kbd>5</kbd> lecture sections",
       dlStarted: "Download started ⬇", dlAllNote: "If the browser asks, allow multiple downloads.",
-      page: "Page", flipHint: "Flip the page with your finger", subjectsLabel: "subjects", dragHint: "Drag right or left"
+      page: "Page", subjectsLabel: "subjects"
     }
   };
   const t = k => (T[lang] && T[lang][k]) || T.ar[k] || k;
@@ -486,13 +486,7 @@
     const stage = document.getElementById("bookStage");
     if (!stage || !bookState) return;
     const s = subjById(bookState.sid);
-    const tabs = s.chapters.map((c, i) => `
-      <button class="tab" data-tab="${c.id}" title="${esc(chTitle(c))}" aria-label="${esc(chTitle(c))}">
-        <span class="tab-num">${num(i + 1)}</span>${done[key(s.id, c.id)] ? '<span class="tab-check">✓</span>' : ""}
-      </button>`).join("");
     stage.innerHTML = `
-      <div class="flip-hint" aria-hidden="true"><span class="flip-hint-finger">👆</span><span>${t("flipHint")}</span><span class="flip-hint-arrows"><i>←</i><i>→</i></span></div>
-      <div class="page-tabs" role="tablist">${tabs}</div>
       <div class="open-book spread subj-${s.id}">
         <div class="page page-start"><div class="page-scroll page-scroll-start" id="pageStart"></div></div>
         <div class="spine-line" aria-hidden="true"></div>
@@ -520,8 +514,6 @@
     document.getElementById("tbContents").onclick = () => gotoContents(s);
     document.getElementById("edgePrev").onclick = () => goPrev(s);
     document.getElementById("edgeNext").onclick = () => goNext(s);
-    stage.querySelectorAll("[data-tab]").forEach(b =>
-      b.onclick = () => gotoChapter(s, b.dataset.tab, "riffle"));
     document.getElementById("tbNight").onclick = () => { prefs.night = !prefs.night; store.set("prefs", prefs); applyPrefs(); };
     document.getElementById("tbFontMinus").onclick = () => setFontScale(prefs.font - 0.1);
     document.getElementById("tbFontPlus").onclick = () => setFontScale(prefs.font + 0.1);
@@ -541,7 +533,7 @@
     const book = stage.querySelector(".open-book");
     if (!book) return;
     let drag = null; // {id,x0,y0,t0,active,dir,leaf,p,canGo,suppressClick}
-    const INTERACTIVE = "a, input, textarea, select, summary, label, [data-act], [data-play], .book-toolbar, .page-tabs, .flip-hint, .copy-btn, .chip, .toc-item, .btn, .tool-btn, .opt, .file-card a";
+    const INTERACTIVE = "a, input, textarea, select, summary, label, [data-act], [data-play], .book-toolbar, .copy-btn, .chip, .toc-item, .btn, .tool-btn, .opt, .file-card a";
     const isMobile = () => window.matchMedia("(max-width: 820px)").matches;
 
     function leafFor(dir) {
@@ -673,7 +665,7 @@
     startEl.scrollTop = 0; endEl.scrollTop = 0;
     const book = document.querySelector("#bookStage .open-book");
     if (book) { book.dataset.view = bookState.view; book.dataset.single = "spread"; }
-    // toolbar / edges / tabs state
+    // toolbar / edges state
     const i = pageIndex(s), total = pageCount(s);
     const pn = document.getElementById("pageNum");
     if (pn) pn.textContent = `${t("page")} ${num(i + 1)} ${t("of")} ${num(total)}`;
@@ -681,13 +673,6 @@
     setDis("tbPrev", i <= 0); setDis("edgePrev", i <= 0);
     setDis("tbNext", i >= total - 1); setDis("edgeNext", i >= total - 1);
     setDis("tbContents", bookState.view === "contents");
-    document.querySelectorAll("#bookStage .page-tabs .tab").forEach(tab => {
-      const c = s.chapters.find(x => x.id === tab.dataset.tab);
-      const idx = s.chapters.indexOf(c);
-      tab.classList.toggle("active", bookState.view === "chapter" && bookState.cid === c.id);
-      tab.classList.toggle("done", !!done[key(s.id, c.id)]);
-      tab.innerHTML = `<span class="tab-num">${num(idx + 1)}</span>${done[key(s.id, c.id)] ? '<span class="tab-check">✓</span>' : ""}`;
-    });
     bindSpreadContent(s);
   }
 
@@ -850,11 +835,6 @@
         done[k] = !done[k]; store.set("done", done);
         db.classList.toggle("on", done[k]);
         db.textContent = done[k] ? t("doneOn") : "✓ " + t("markDone");
-        const tab = stage.querySelector(`.page-tabs .tab[data-tab="${c.id}"]`);
-        if (tab) {
-          tab.classList.toggle("done", !!done[k]);
-          tab.innerHTML = `<span class="tab-num">${num(s.chapters.indexOf(c) + 1)}</span>${done[k] ? '<span class="tab-check">✓</span>' : ""}`;
-        }
         if (done[k]) { playSound("done"); toast("✓ " + t("doneMark")); }
       };
       const notesEl = document.getElementById("chapterNotes");
