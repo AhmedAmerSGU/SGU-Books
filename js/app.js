@@ -455,17 +455,29 @@
       </span>`;
     stage.appendChild(cover);
     let opened = false;
-    cover.onclick = () => {
+    const rtl = lang === "ar";
+    // after the slow rise, the cover is grabbable: drag it and it follows
+    // your finger around the spine, stopping wherever you stop.
+    later(() => { if (!opened) cover.classList.add("cover-ready"); }, 2450);
+    function doOpen(fromAngle) {
       if (opened) return; opened = true;
       playSound("flip");
-      cover.classList.add("cover-opening");
       book.classList.remove("book-closed-wait");
       book.classList.add("opening");
+      if (fromAngle != null) {
+        cover.classList.remove("cover-dragging");
+        cover.style.transition = "transform .8s cubic-bezier(.3,.65,.35,1), opacity .8s";
+        cover.style.transform = `translate(-50%,-50%) rotateY(${(rtl ? 172 : -172)}deg)`;
+        cover.style.opacity = "0";
+        cover.style.pointerEvents = "none";
+      } else {
+        cover.classList.add("cover-opening");
+      }
       const leaves = [];
       for (let i = 0; i < 12; i++) {
         const leaf = document.createElement("div");
         leaf.className = "riffle-leaf " + dirClass("next");
-        leaf.style.animationDelay = (260 + i * 78) + "ms";
+        leaf.style.animationDelay = (420 + i * 85) + "ms";
         leaf.setAttribute("aria-hidden", "true");
         book.appendChild(leaf); leaves.push(leaf);
       }
@@ -474,8 +486,50 @@
         book.classList.remove("opening");
         book.classList.add("book-settled");
         flipBusy = false;
-      }, 1500);
+      }, 2000);
+    }
+    let cdrag = null;
+    cover.addEventListener("pointerdown", e => {
+      if (opened) return;
+      cover.classList.add("cover-ready");
+      cdrag = { id: e.pointerId, x0: e.clientX, angle: 0, moved: false, t0: performance.now() };
+      try { cover.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    cover.addEventListener("pointermove", e => {
+      if (!cdrag || e.pointerId !== cdrag.id || opened) return;
+      const dx = e.clientX - cdrag.x0;
+      const w = Math.max(200, cover.getBoundingClientRect().width);
+      // RTL: drag left opens; LTR: drag right opens. Angle follows finger.
+      let angle = ((rtl ? -dx : dx) / w) * 180;
+      angle = Math.max(0, Math.min(172, angle));
+      if (Math.abs(dx) > 8) cdrag.moved = true;
+      cdrag.angle = angle;
+      if (cdrag.moved) {
+        cover.classList.add("cover-dragging");
+        cover.style.transition = "none";
+        cover.style.transform = `translate(-50%,-50%) rotateY(${(rtl ? angle : -angle).toFixed(1)}deg)`;
+        if (angle > 12) book.classList.remove("book-closed-wait");
+        e.preventDefault();
+      }
+    });
+    const coverRelease = e => {
+      if (!cdrag || e.pointerId !== cdrag.id) return;
+      const d = cdrag; cdrag = null;
+      if (opened) return;
+      if (!d.moved) return; // plain tap -> click opens
+      if (d.angle > 55) { doOpen(d.angle); return; }
+      // spring back shut, gently
+      cover.classList.remove("cover-dragging");
+      cover.style.transition = "transform .55s cubic-bezier(.2,1.2,.35,1)";
+      cover.style.transform = "translate(-50%,-50%) rotateY(0deg)";
+      later(() => { if (!opened) book.classList.add("book-closed-wait"); }, 300);
+      const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); };
+      cover.addEventListener("click", swallow, true);
+      setTimeout(() => cover.removeEventListener("click", swallow, true), 350);
     };
+    cover.addEventListener("pointerup", coverRelease);
+    cover.addEventListener("pointercancel", coverRelease);
+    cover.onclick = () => doOpen(null);
   }
 
   function closeBook() {
@@ -526,8 +580,8 @@
       leaf.innerHTML = '<div class="flip-face flip-front"><div class="flip-clone"></div></div><div class="flip-face flip-back"></div>';
       if (leaving) leaf.querySelector(".flip-clone").innerHTML = leaving.innerHTML;
       book.appendChild(leaf);
-      later(() => { setView(s, target); updateSpreadContent(s); }, 360);
-      later(() => { leaf.remove(); flipBusy = false; }, 730);
+      later(() => { setView(s, target); updateSpreadContent(s); }, 450);
+      later(() => { leaf.remove(); flipBusy = false; }, 920);
     }
   }
   function goNext(s) { const i = pageIndex(s); if (i < pageCount(s) - 1) navigate(s, targetForIndex(s, i + 1), "flip"); }
@@ -614,17 +668,17 @@
       stage.classList.remove("dragging");
       if (!leaf) { flipBusy = false; return; }
       leaf.style.transition = complete
-        ? "transform .34s cubic-bezier(.3,.7,.3,1)"
-        : "transform .42s cubic-bezier(.2,1.4,.35,1)"; // spring back
+        ? "transform .55s cubic-bezier(.3,.7,.3,1)"
+        : "transform .6s cubic-bezier(.2,1.25,.35,1)"; // spring back
       const finalP = complete ? 1 : 0;
       d.p = finalP; paint(d);
       if (complete) {
         const i = pageIndex(s);
         const target = targetForIndex(s, d.dir === "next" ? i + 1 : i - 1);
-        later(() => { setView(s, target); updateSpreadContent(s); }, 180);
-        later(() => { leaf.remove(); flipBusy = false; }, 360);
+        later(() => { setView(s, target); updateSpreadContent(s); }, 300);
+        later(() => { leaf.remove(); flipBusy = false; }, 580);
       } else {
-        later(() => { leaf.remove(); flipBusy = false; }, 440);
+        later(() => { leaf.remove(); flipBusy = false; }, 640);
       }
     }
 
@@ -718,7 +772,7 @@
     if (book) {
       book.dataset.view = bookState.view; book.dataset.single = "spread";
       const total0 = pageCount(s), frac = total0 > 1 ? pageIndex(s) / (total0 - 1) : 0;
-      const read = Math.round(5 + frac * 23), unread = Math.round(5 + (1 - frac) * 23);
+      const read = Math.round(10 + frac * 30), unread = Math.round(10 + (1 - frac) * 30);
       book.style.setProperty("--stack-right", (lang === "ar" ? read : unread) + "px");
       book.style.setProperty("--stack-left", (lang === "ar" ? unread : read) + "px");
     }
